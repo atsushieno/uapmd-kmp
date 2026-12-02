@@ -143,6 +143,24 @@ UAPMD_C_EXPORT void uapmd_plugin_host_create_instance(uapmd_plugin_host_t host,
                                                         uapmd_create_instance_cb_t callback);
 
 UAPMD_C_EXPORT void uapmd_plugin_host_delete_instance(uapmd_plugin_host_t host, int32_t instance_id);
+
+/* AudioPluginHostingAPI::recreatePluginInstance(): binds a fresh plug-in to a vacant ID this host
+ * issued before (after uapmd_plugin_host_delete_instance()); an occupied ID is rejected. Call it
+ * on the control thread. On success uapmd_plugin_host_get_instance(instance_id) returns the new
+ * plug-in; a failure leaves the ID vacant. The caller restores state, routing and processing
+ * mode. `completed` receives NULL on success or the error (valid only during the call). */
+typedef void (*uapmd_recreate_instance_cb_t)(const char* error, void* user_data);
+UAPMD_C_EXPORT void uapmd_plugin_host_recreate_instance(uapmd_plugin_host_t host,
+                                                        int32_t instance_id,
+                                                        uint32_t sample_rate,
+                                                        uint32_t buffer_size,
+                                                        int32_t main_input_channels,   /* -1 for none */
+                                                        int32_t main_output_channels,  /* -1 for none */
+                                                        bool offline_mode,
+                                                        const char* format,
+                                                        const char* plugin_id,
+                                                        void* user_data,
+                                                        uapmd_recreate_instance_cb_t completed);
 UAPMD_C_EXPORT uapmd_plugin_instance_t uapmd_plugin_host_get_instance(uapmd_plugin_host_t host, int32_t instance_id);
 
 UAPMD_C_EXPORT uint32_t uapmd_plugin_host_instance_id_count(uapmd_plugin_host_t host);

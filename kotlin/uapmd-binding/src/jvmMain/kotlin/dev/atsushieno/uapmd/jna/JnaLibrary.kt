@@ -29,6 +29,10 @@ interface LoadStateCb : Callback {
 }
 
 interface UiResizeHandler : Callback {
+    companion object {
+        /** Passes its Boolean as a C bool; see [UapmdTypeMapper]. */
+        @JvmField val TYPE_MAPPER: TypeMapper = UapmdTypeMapper
+    }
     fun invoke(width: Int, height: Int, userData: Pointer?): Boolean
 }
 
@@ -73,6 +77,10 @@ interface TimelineChangedCb : Callback {
 }
 
 interface RenderShouldCancelCb : Callback {
+    companion object {
+        /** Passes its Boolean as a C bool; see [UapmdTypeMapper]. */
+        @JvmField val TYPE_MAPPER: TypeMapper = UapmdTypeMapper
+    }
     fun invoke(userData: Pointer?): Boolean
 }
 
@@ -93,6 +101,10 @@ interface ScanErrorCb : Callback {
 }
 
 interface ScanShouldCancelCb : Callback {
+    companion object {
+        /** Passes its Boolean as a C bool; see [UapmdTypeMapper]. */
+        @JvmField val TYPE_MAPPER: TypeMapper = UapmdTypeMapper
+    }
     fun invoke(userData: Pointer?): Boolean
 }
 
@@ -119,6 +131,10 @@ interface EventLoopInitializeCb : Callback {
 }
 
 interface EventLoopIsMainThreadCb : Callback {
+    companion object {
+        /** Passes its Boolean as a C bool; see [UapmdTypeMapper]. */
+        @JvmField val TYPE_MAPPER: TypeMapper = UapmdTypeMapper
+    }
     fun invoke(userData: Pointer?): Boolean
 }
 
@@ -932,6 +948,10 @@ open class UapmdAudioImportResult : Structure() {
 
 /** Return false to cancel the import. Called from the worker thread. */
 interface ImportProgressCb : Callback {
+    companion object {
+        /** Passes its Boolean as a C bool; see [UapmdTypeMapper]. */
+        @JvmField val TYPE_MAPPER: TypeMapper = UapmdTypeMapper
+    }
     fun invoke(progress: Float, message: String?, userData: Pointer?): Boolean
 }
 
@@ -1028,6 +1048,55 @@ interface HistoryMutationCb : Callback {
     fun invoke(error: String?, userData: Pointer?)
 }
 
+/** Error-only completions: NULL on success. */
+interface ErrorOnlyCb : Callback {
+    fun invoke(error: String?, userData: Pointer?)
+}
+
+interface InstanceIdCb : Callback {
+    fun invoke(instanceId: Int, userData: Pointer?)
+}
+
+interface VoidUserDataCb : Callback {
+    fun invoke(userData: Pointer?)
+}
+
+interface ProjectLoadCb : Callback {
+    companion object {
+        /** Passes its Boolean as a C bool; see [UapmdTypeMapper]. */
+        @JvmField val TYPE_MAPPER: TypeMapper = UapmdTypeMapper
+    }
+    fun invoke(success: Boolean, error: String?, userData: Pointer?)
+}
+
+interface RecoveryAudioPathCb : Callback {
+    fun invoke(source: String?, result: Pointer?, userData: Pointer?)
+}
+
+interface ProjectDocumentEventCb : Callback {
+    fun invoke(event: UapmdProjectDocumentEvent?, userData: Pointer?)
+}
+
+@FieldOrder("kind", "type", "revision", "previous_revision", "full_resync_recommended",
+    "project_id", "track_id", "clip_id", "audio_source_id",
+    "has_track_index", "track_index", "has_clip_numeric_id", "clip_numeric_id")
+open class UapmdProjectDocumentEvent @JvmOverloads constructor(p: Pointer? = null) : Structure(p) {
+    @JvmField var kind: Int = 0
+    @JvmField var type: String? = null
+    @JvmField var revision: Long = 0L
+    @JvmField var previous_revision: Long = 0L
+    @JvmField var full_resync_recommended: Byte = 0
+    @JvmField var project_id: String? = null
+    @JvmField var track_id: String? = null
+    @JvmField var clip_id: String? = null
+    @JvmField var audio_source_id: String? = null
+    @JvmField var has_track_index: Byte = 0
+    @JvmField var track_index: Int = 0
+    @JvmField var has_clip_numeric_id: Byte = 0
+    @JvmField var clip_numeric_id: Int = 0
+    init { if (p != null) read() }
+}
+
 interface TrackFragmentCb : Callback {
     fun invoke(fragment: Pointer?, error: String?, userData: Pointer?)
 }
@@ -1094,6 +1163,30 @@ interface JsfxFolderSyncCb : Callback {
     fun invoke(filesWritten: Int, error: String?, userData: Pointer?)
 }
 
+/**
+ * Maps Kotlin `Boolean` to a one-byte C `bool` of 0 or 1.
+ *
+ * JNA's default passes a Boolean as an `int` whose `true` is -1. A C `bool` parameter then holds
+ * the byte 0xFF, which is not a valid bool: storing it (AppModel::setAudioEngineEnabled keeps it
+ * in an atomic<bool>) and reading it back is undefined behaviour, and after a plug-in reload the
+ * engine read back as off while its device ran. Results and callback returns had the same
+ * problem in the other direction. Callbacks outside [UapmdLibrary] carry a `TYPE_MAPPER` field so
+ * JNA applies this to them too.
+ */
+object UapmdTypeMapper : DefaultTypeMapper() {
+    init {
+        val boolAsByte = object : TypeConverter {
+            override fun nativeType(): Class<*> = java.lang.Byte::class.java
+            override fun toNative(value: Any?, context: ToNativeContext?): Any =
+                if (value == true) 1.toByte() else 0.toByte()
+            override fun fromNative(nativeValue: Any?, context: FromNativeContext?): Any =
+                (nativeValue as Byte).toInt() != 0
+        }
+        addTypeConverter(java.lang.Boolean::class.java, boolAsByte)
+        addTypeConverter(java.lang.Boolean.TYPE, boolAsByte)
+    }
+}
+
 interface UapmdLibrary : Library {
 
     companion object {
@@ -1102,7 +1195,8 @@ interface UapmdLibrary : Library {
         val INSTANCE: UapmdLibrary by lazy {
             JNE.loadLibrary(LIB_NAME)
             @Suppress("UNCHECKED_CAST")
-            Native.load(LIB_NAME, UapmdLibrary::class.java) as UapmdLibrary
+            Native.load(LIB_NAME, UapmdLibrary::class.java,
+                mapOf(Library.OPTION_TYPE_MAPPER to UapmdTypeMapper)) as UapmdLibrary
         }
     }
 
@@ -1323,6 +1417,9 @@ interface UapmdLibrary : Library {
         callback: CreateInstanceCallback?
     )
     fun uapmd_plugin_host_delete_instance(host: Pointer?, instanceId: Int)
+    fun uapmd_plugin_host_recreate_instance(host: Pointer?, instanceId: Int, sampleRate: Int, bufferSize: Int,
+                                            mainInputChannels: Int, mainOutputChannels: Int, offlineMode: Boolean,
+                                            format: String, pluginId: String, userData: Pointer?, completed: ErrorOnlyCb?)
     fun uapmd_plugin_host_get_instance(host: Pointer?, instanceId: Int): Pointer?
 
     fun uapmd_plugin_host_instance_id_count(host: Pointer?): Int
@@ -1538,6 +1635,25 @@ interface UapmdLibrary : Library {
 
     fun uapmd_tl_load_project(tl: Pointer?, filePath: String?): UapmdProjectResult.ByVal
     fun uapmd_tl_new_project(tl: Pointer?): UapmdProjectResult.ByVal
+    fun uapmd_tl_has_active_project_io(tl: Pointer?): Boolean
+    fun uapmd_recovery_audio_path_set_result(result: Pointer?, path: String?, error: String?)
+    fun uapmd_tl_save_project(tl: Pointer?, filePath: String, excludedTrackIndexes: IntArray?, excludedTrackCount: Int,
+                              emitDocumentEvent: Boolean, markHistorySaved: Boolean,
+                              copyMediaFiles: Boolean, preserveEmptyTracks: Boolean,
+                              recoveryAudioPath: RecoveryAudioPathCb?, userData: Pointer?, callback: ProjectLoadCb?)
+    fun uapmd_tl_add_project_document_event_listener(tl: Pointer?, userData: Pointer?, callback: ProjectDocumentEventCb): Pointer?
+    fun uapmd_tl_remove_project_document_event_listener(tl: Pointer?, listener: Pointer?)
+    fun uapmd_tl_project_document_revision(tl: Pointer?): Long
+    fun uapmd_engine_is_reloading_plugins(engine: Pointer?): Boolean
+    fun uapmd_engine_plugin_reload_blocker(engine: Pointer?, buf: ByteArray?, bufSize: Long): Long
+    fun uapmd_engine_has_unloaded_plugin_state(engine: Pointer?, instanceId: Int): Boolean
+    fun uapmd_engine_unloaded_plugin_state(engine: Pointer?, instanceId: Int, buf: ByteArray?, bufSize: Long): Long
+    fun uapmd_engine_reload_all_plugins(engine: Pointer?, userData: Pointer?, beforeRelease: InstanceIdCb?, completed: ErrorOnlyCb?)
+    fun uapmd_app_is_reloading_plugins(app: Pointer?): Boolean
+    fun uapmd_app_reload_all_plugins(app: Pointer?, userData: Pointer?, completed: ErrorOnlyCb?)
+    fun uapmd_app_plugin_state_revision(app: Pointer?): Long
+    fun uapmd_app_add_project_loaded_listener(app: Pointer?, userData: Pointer?, callback: VoidUserDataCb): Pointer?
+    fun uapmd_app_remove_project_loaded_listener(app: Pointer?, listener: Pointer?)
     fun uapmd_tl_master_tempo_map(tl: Pointer?): Pointer?
     fun uapmd_tempo_map_has_tempo_data(map: Pointer?): Boolean
     fun uapmd_tempo_map_is_empty(map: Pointer?): Boolean
@@ -1640,6 +1756,7 @@ interface UapmdLibrary : Library {
     fun uapmd_application_data_directory_set(path: String)
     fun uapmd_application_data_directory_get(buf: ByteArray?, bufSize: Long): Long
     fun uapmd_application_cache_directory_set(path: String)
+    fun uapmd_event_loop_process_queued_tasks()
     fun uapmd_application_cache_directory_get(buf: ByteArray?, bufSize: Long): Long
 
     fun uapmd_scan_tool_get_search_path_settings_file(tool: Pointer?, buf: ByteArray?, bufSize: Long): Long
@@ -2068,7 +2185,7 @@ interface UapmdLibrary : Library {
     fun uapmd_app_save_project_sync(app: Pointer?, filePath: String?): UapmdAppProjectResult.ByVal
     fun uapmd_app_save_project(app: Pointer?, filePath: String?, userData: Pointer?, callback: ProjectSaveCb?)
     fun uapmd_app_save_project_to_document(app: Pointer?, handle: UapmdDocumentHandle?, userData: Pointer?, callback: DocumentWriteCb?)
-    fun uapmd_app_load_project_from_resolved_path(app: Pointer?, filePath: String?, userData: Pointer?, callback: ProjectSaveCb?)
+    fun uapmd_app_load_project_from_resolved_path(app: Pointer?, filePath: String?, bundleMediaOnSave: Boolean, userData: Pointer?, callback: ProjectSaveCb?)
     fun uapmd_app_load_project_from_document(app: Pointer?, handle: UapmdDocumentHandle?, userData: Pointer?, callback: ProjectSaveCb?)
     fun uapmd_app_new_project(app: Pointer?): UapmdAppProjectResult.ByVal
 

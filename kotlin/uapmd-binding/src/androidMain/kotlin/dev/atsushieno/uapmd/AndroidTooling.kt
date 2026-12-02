@@ -156,6 +156,8 @@ actual var applicationDataDirectory: String
     get() = JniBridge.uapmdApplicationDataDirectoryGet()
     set(value) { JniBridge.uapmdApplicationDataDirectorySet(value) }
 
+actual fun processQueuedEventLoopTasks() = JniBridge.uapmdEventLoopProcessQueuedTasks()
+
 actual var applicationCacheDirectory: String
     get() = JniBridge.uapmdApplicationCacheDirectoryGet()
     set(value) { JniBridge.uapmdApplicationCacheDirectorySet(value) }

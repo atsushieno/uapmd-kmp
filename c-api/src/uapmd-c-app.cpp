@@ -8,6 +8,7 @@
 #include <uapmd-midi-service/uapmd-midi-service.hpp>
 #include <uapmd-plugin-hosting/uapmd-plugin-hosting.hpp>
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <deque>
 #include <mutex>
@@ -139,6 +140,18 @@ uint32_t uapmd_app_track_count(uapmd_app_model_t app) { return static_cast<uint3
 bool uapmd_app_is_scanning(uapmd_app_model_t app)                  { return AM(app)->isScanning(); }
 bool uapmd_app_is_audio_engine_enabled(uapmd_app_model_t app)      { return AM(app)->isAudioEngineEnabled(); }
 void uapmd_app_set_audio_engine_enabled(uapmd_app_model_t app, bool en) { AM(app)->setAudioEngineEnabled(en); }
+bool uapmd_app_is_reloading_plugins(uapmd_app_model_t app)         { return AM(app)->isReloadingPlugins(); }
+uint64_t uapmd_app_plugin_state_revision(uapmd_app_model_t app)    { return AM(app)->pluginStateRevision(); }
+
+void uapmd_app_reload_all_plugins(uapmd_app_model_t app, void* user_data, uapmd_app_plugin_reload_cb_t completed) {
+    AM(app)->reloadAllPlugins([user_data, completed](std::string error) {
+        // Recreated plug-ins may have installed their own fault handlers.
+        restoreJvmSignalHandlers();
+        if (completed)
+            completed(error.empty() ? nullptr : error.c_str(), user_data);
+    });
+}
+
 void uapmd_app_shutdown_audio_engine(uapmd_app_model_t app)        { AM(app)->shutdownAudioEngine(); }
 void uapmd_app_toggle_audio_engine(uapmd_app_model_t app)          { AM(app)->toggleAudioEngine(); }
 void uapmd_app_update_audio_device_settings(uapmd_app_model_t app, int32_t sr, uint32_t bs) { AM(app)->updateAudioDeviceSettings(sr, bs); }
@@ -1688,8 +1701,32 @@ static auto project_result_callback(void* user_data, uapmd_project_save_cb_t cal
 }
 
 void uapmd_app_load_project_from_resolved_path(uapmd_app_model_t app, const char* file_path,
+                                                 bool bundle_media_on_save,
                                                  void* user_data, uapmd_project_save_cb_t callback) {
-    AM(app)->loadProjectFromResolvedPath(file_path ? file_path : "", project_result_callback(user_data, callback));
+    AM(app)->loadProjectFromResolvedPath(file_path ? file_path : "", project_result_callback(user_data, callback),
+                                         bundle_media_on_save);
+}
+
+// AppModel::projectLoaded has no removal, so a removed listener only stops forwarding.
+struct uapmd_app_project_loaded_listener {
+    std::shared_ptr<std::atomic<bool>> active;
+};
+
+uapmd_app_project_loaded_listener_t uapmd_app_add_project_loaded_listener(
+    uapmd_app_model_t app, void* user_data, uapmd_app_project_loaded_cb_t callback) {
+    if (!callback) return nullptr;
+    auto active = std::make_shared<std::atomic<bool>>(true);
+    AM(app)->projectLoaded.push_back([active, user_data, callback] {
+        if (active->load(std::memory_order_acquire))
+            callback(user_data);
+    });
+    return new uapmd_app_project_loaded_listener{std::move(active)};
+}
+
+void uapmd_app_remove_project_loaded_listener(uapmd_app_model_t, uapmd_app_project_loaded_listener_t listener) {
+    if (!listener) return;
+    listener->active->store(false, std::memory_order_release);
+    delete listener;
 }
 
 void uapmd_app_load_project_from_document(uapmd_app_model_t app, const uapmd_document_handle_t* handle,

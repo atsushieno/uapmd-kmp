@@ -98,6 +98,13 @@ class WasmJsSequencerEngine internal constructor(
         readStringIndexed(handle, trackIndex) { h, i, buf, size -> uapmdEngineTrackFreezeErrorMessage(h, i, buf, size) }
 
     // uapmd_frozen_audio_summary_t: i64 @0, u64 @8, u32 @16, f32 @20, f64 @24 (sizeof 32).
+    override val isReloadingPlugins: Boolean get() = wasmMod.uapmdEngineIsReloadingPlugins(handle)
+    override val pluginReloadBlocker: String
+        get() = readString(handle) { h, buf, size -> uapmdEnginePluginReloadBlocker(h, buf, size) }
+    override fun unloadedPluginState(instanceId: Int): ByteArray? = wasmUnloadedPluginState(handle, instanceId)
+    override fun reloadAllPlugins(beforeRelease: (instanceId: Int) -> Unit, completed: (error: String?) -> Unit) =
+        wasmReloadEnginePlugins(handle, beforeRelease, completed)
+
     override fun trackFrozenAudioSummary(trackIndex: Int): FrozenAudioSummary? {
         val mod = wasmMod
         val out = mod.malloc(32)

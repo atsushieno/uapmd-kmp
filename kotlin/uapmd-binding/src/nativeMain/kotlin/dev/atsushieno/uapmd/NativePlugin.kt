@@ -310,6 +310,14 @@ class NativePluginHost internal constructor(
     override fun deleteInstance(instanceId: Int) =
         uapmd_plugin_host_delete_instance(handle, instanceId)
 
+    override fun recreateInstance(
+        instanceId: Int, sampleRate: UInt, bufferSize: UInt,
+        mainInputChannels: Int, mainOutputChannels: Int, offlineMode: Boolean,
+        format: String, pluginId: String, completed: (error: String?) -> Unit
+    ) = uapmd_plugin_host_recreate_instance(handle, instanceId, sampleRate, bufferSize,
+        mainInputChannels, mainOutputChannels, offlineMode, format, pluginId,
+        StableRef.create(completed).asCPointer(), nativeErrorOnceTrampoline)
+
     override fun getInstance(instanceId: Int): PluginInstance? =
         uapmd_plugin_host_get_instance(handle, instanceId)?.let { NativePluginInstance(it) }
 

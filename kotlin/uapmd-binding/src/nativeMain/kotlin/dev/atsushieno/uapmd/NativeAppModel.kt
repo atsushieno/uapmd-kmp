@@ -21,6 +21,10 @@ class NativeAppModel internal constructor(
 
     override val isAudioEngineEnabled: Boolean get() = uapmd_app_is_audio_engine_enabled(handle)
     override fun setAudioEngineEnabled(enabled: Boolean) = uapmd_app_set_audio_engine_enabled(handle, enabled)
+    override val isReloadingPlugins: Boolean get() = uapmd_app_is_reloading_plugins(handle)
+    override fun reloadAllPlugins(completed: (error: String?) -> Unit) =
+        uapmd_app_reload_all_plugins(handle, StableRef.create(completed).asCPointer(), nativeErrorOnceTrampoline)
+    override val pluginStateRevision: ULong get() = uapmd_app_plugin_state_revision(handle)
     override fun shutdownAudioEngine() = uapmd_app_shutdown_audio_engine(handle)
     override fun toggleAudioEngine() = uapmd_app_toggle_audio_engine(handle)
 
@@ -253,9 +257,16 @@ class NativeAppModel internal constructor(
             StableRef.create(callback).asCPointer(), documentWriteTrampoline)
     }
 
-    override fun loadProjectFromResolvedPath(filePath: String, callback: (AppProjectResult) -> Unit) =
-        uapmd_app_load_project_from_resolved_path(handle, filePath,
+    override fun loadProjectFromResolvedPath(
+        filePath: String, bundleMediaOnSave: Boolean, callback: (AppProjectResult) -> Unit
+    ) = uapmd_app_load_project_from_resolved_path(handle, filePath, bundleMediaOnSave,
             StableRef.create(callback).asCPointer(), appProjectSaveTrampoline)
+
+    override fun addProjectLoadedListener(listener: () -> Unit): AutoCloseable {
+        val ref = StableRef.create(listener)
+        val native = uapmd_app_add_project_loaded_listener(handle, ref.asCPointer(), nativeProjectLoadedTrampoline)
+        return NativeListenerHandle(ref) { uapmd_app_remove_project_loaded_listener(handle, native) }
+    }
 
     override fun loadProjectFromDocument(handle: DocumentHandle, callback: (AppProjectResult) -> Unit) = memScoped {
         uapmd_app_load_project_from_document(this@NativeAppModel.handle, allocDocumentHandle(handle).ptr,

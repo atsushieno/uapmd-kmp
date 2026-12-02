@@ -1,5 +1,6 @@
 package dev.atsushieno.uapmd.cmp.ui
 
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,8 +72,10 @@ fun Toolbar(
     onTogglePlugins: () -> Unit,
     onToggleAudioImport: () -> Unit,
     onToggleScript: () -> Unit,
-    onToggleMcp: () -> Unit,
+    onToggleAppSettings: () -> Unit,
     onNewProject: () -> Unit,
+    /** uapmd-app's "Load from autosave" (Android); absent where there is no autosave. */
+    onLoadAutosave: (() -> Unit)? = null,
     uiScale: Float = 1f,
     onUiScaleChange: (Float) -> Unit = {},
     darkTheme: Boolean = true,
@@ -80,10 +83,11 @@ fun Toolbar(
     isDeviceSettingsOpen: Boolean = false,
     isAddinsOpen: Boolean = false,
     isScriptOpen: Boolean = false,
-    isMcpOpen: Boolean = false,
+    isAppSettingsOpen: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var systemOpen by remember { mutableStateOf(false) }
+    var engineActionsOpen by remember { mutableStateOf(false) }
     var projectOpen by remember { mutableStateOf(false) }
     var scaleMenu by remember { mutableStateOf(false) }
     var recordStatus by remember { mutableStateOf<String?>(null) }
@@ -129,6 +133,29 @@ fun Toolbar(
                 }
             }
 
+            // uapmd-app's arrow beside the engine switch: audio engine actions.
+            Box {
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                    tooltip = { PlainTooltip { Text("Audio engine actions") } },
+                    state = rememberTooltipState()
+                ) {
+                    // A narrow arrow, as uapmd-app's contextActionArrowButton, not a full-width button.
+                    Button(
+                        onClick = { engineActionsOpen = true },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                        modifier = Modifier.defaultMinSize(minWidth = 1.dp)
+                    ) { Text("▾") }
+                }
+                DropdownMenu(expanded = engineActionsOpen, onDismissRequest = { engineActionsOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Reload all plugins") },
+                        enabled = !host.isPluginReloadInProgress,
+                        onClick = { engineActionsOpen = false; host.reloadAllPlugins() }
+                    )
+                }
+            }
+
             Box {
                 Button(onClick = { systemOpen = true }, contentPadding = Compact) { Text("System") }
                 DropdownMenu(expanded = systemOpen, onDismissRequest = { systemOpen = false }) {
@@ -155,8 +182,10 @@ fun Toolbar(
                     CheckedMenuItem("Device Settings", isDeviceSettingsOpen) { systemOpen = false; onToggleDeviceSettings() }
                     CheckedMenuItem("UAPMD Addins", isAddinsOpen) { systemOpen = false; onToggleAddins() }
                     CheckedMenuItem("Scripting", isScriptOpen) { systemOpen = false; onToggleScript() }
-                    CheckedMenuItem("MCP Settings", isMcpOpen, enabled = host.mcpSupported) {
-                        systemOpen = false; onToggleMcp()
+                    // uapmd-app 53db7413 folded MCP Settings into App Settings, which also holds
+                    // the autosave interval on Android.
+                    CheckedMenuItem("App Settings", isAppSettingsOpen, enabled = host.mcpSupported || host.autosave != null) {
+                        systemOpen = false; onToggleAppSettings()
                     }
 
                     // Application commands, after a separator, in the order the
@@ -194,6 +223,14 @@ fun Toolbar(
                         projectOpen = false
                         scope.launch { host.pickDocumentToOpen(DocumentFilters.projectToOpen)?.let { host.loadProjectFromDocument(it) } }
                     })
+                    host.autosave?.let { autosave ->
+                        if (onLoadAutosave != null)
+                            DropdownMenuItem(
+                                text = { Text("Load from autosave") },
+                                enabled = remember(projectOpen) { autosave.canLoad },
+                                onClick = { projectOpen = false; onLoadAutosave() }
+                            )
+                    }
                     DropdownMenuItem(text = { Text("Save Project") }, onClick = {
                         projectOpen = false
                         scope.launch {

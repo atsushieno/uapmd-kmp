@@ -274,6 +274,17 @@ class JsPluginHost internal constructor(
     override fun deleteInstance(instanceId: Int) =
         jsMod._uapmd_plugin_host_delete_instance(handle, instanceId)
 
+    override fun recreateInstance(
+        instanceId: Int, sampleRate: UInt, bufferSize: UInt,
+        mainInputChannels: Int, mainOutputChannels: Int, offlineMode: Boolean,
+        format: String, pluginId: String, completed: (error: String?) -> Unit
+    ) {
+        withJsTwoCStrings(format, pluginId) { f, p ->
+            jsMod._uapmd_plugin_host_recreate_instance(handle, instanceId, sampleRate.toInt(), bufferSize.toInt(),
+                mainInputChannels, mainOutputChannels, offlineMode, f, p, 0, makeJsErrorOnce(completed))
+        }
+    }
+
     override fun getInstance(instanceId: Int): PluginInstance? {
         val inst = jsMod._uapmd_plugin_host_get_instance(handle, instanceId) as Int
         return if (inst == 0) null else JsPluginInstance(inst)

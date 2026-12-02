@@ -148,6 +148,28 @@ class NativeTimelineFacade internal constructor(
         uapmd_tl_new_project(handle)
             .useContents { ProjectResult(success, error?.toKString()) }
 
+    override val hasActiveProjectIO: Boolean get() = uapmd_tl_has_active_project_io(handle)
+
+    override fun saveProject(filePath: String, options: ProjectSaveOptions, callback: (ProjectResult) -> Unit) {
+        val ref = StableRef.create(NativeSaveCallbacks(options.recoveryAudioPath, callback))
+        val excluded = options.excludedTrackIndexes.toIntArray()
+        excluded.usePinned { pinned ->
+            uapmd_tl_save_project(handle, filePath,
+                if (excluded.isEmpty()) null else pinned.addressOf(0), excluded.size.toUInt(),
+                options.emitDocumentEvent, options.markHistorySaved, options.copyMediaFiles, options.preserveEmptyTracks,
+                if (options.recoveryAudioPath != null) nativeRecoveryAudioPathTrampoline else null,
+                ref.asCPointer(), nativeSaveDoneTrampoline)
+        }
+    }
+
+    override val projectDocumentRevision: ULong get() = uapmd_tl_project_document_revision(handle)
+
+    override fun addProjectDocumentEventListener(listener: ProjectDocumentEventListener): AutoCloseable {
+        val ref = StableRef.create(listener)
+        val native = uapmd_tl_add_project_document_event_listener(handle, ref.asCPointer(), nativeDocumentEventTrampoline)
+        return NativeListenerHandle(ref) { uapmd_tl_remove_project_document_event_listener(handle, native) }
+    }
+
     override val masterTempoMap: TempoMap
         get() = NativeTempoMap(uapmd_tl_master_tempo_map(handle)!!)
 

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import dev.atsushieno.uapmd.ClipType
 import dev.atsushieno.uapmd.AddinCommandInfo
 import dev.atsushieno.uapmd.AudioImportResult
 import dev.atsushieno.uapmd.StemSeparatorInfo
@@ -418,6 +419,8 @@ class UapmdHost private constructor(val model: AppModel) {
         if (isShuttingDown) return
         runCatching { panelRegistry?.update() }
         runCatching { documentProvider?.tick() }
+        // uapmd-app ticks its autosave from the main loop while the window is open.
+        runCatching { autosave?.tick() }
         augene2?.let { isAugene2Open = runCatching { it.isOpen }.getOrDefault(false) }
     }
 
@@ -859,7 +862,7 @@ class UapmdHost private constructor(val model: AppModel) {
 
     /** A project file on disk, for the startup hooks: [AppModel.loadProjectFromResolvedPath]. */
     fun loadProject(path: String) =
-        replaceProject { done -> model.loadProjectFromResolvedPath(path, done) }
+        replaceProject { done -> model.loadProjectFromResolvedPath(path, callback = done) }
 
     /**
      * "New Project", as uapmd-app's `MainWindow::startNewProject` does it: the engine
@@ -885,23 +888,17 @@ class UapmdHost private constructor(val model: AppModel) {
      * this app presents are closed first, and the poll stays off the engine until
      * [replace] reports back.
      */
-    private fun replaceProject(replace: ((AppProjectResult) -> Unit) -> Unit) {
+    private fun replaceProject(
+        onDone: (AppProjectResult) -> Unit = {},
+        replace: ((AppProjectResult) -> Unit) -> Unit
+    ) {
         if (isLoadingProject)
             return
         // Set synchronously: posting it through onUiThread left a window where
         // the poll saw "not loading" and refreshed straight into the load.
         isLoadingProject = true
         offUiThread {
-            val presentationsToClose = withContext(uiDispatcher) {
-                nativeUiVisibleInstanceIds = emptySet()
-                nativeUiPresentations.values.toList().also {
-                    nativeUiPresentations.clear()
-                }
-            }
-            presentationsToClose.forEach { runCatching { it.close() } }
-            // Every instance is about to go, and drawn editors read theirs until they
-            // are disposed.
-            releaseFramebufferEditors()
+            closeAllPluginUis()
 
             // Asynchronously: a load can be waiting on the browser's own event loop (a WebCLAP plug-in
             // is fetched and compiled by JavaScript), which cannot run while this thread holds it.
@@ -929,6 +926,131 @@ class UapmdHost private constructor(val model: AppModel) {
                 isLoadingProject = false
                 projectRevision++
                 refresh()
+                onDone(result)
+            }
+        }
+    }
+
+    // ── Autosave (Android, as uapmd-app) ────────────────────────────────────
+
+    /** uapmd-app's autosave, or null where it has none (everywhere but Android). */
+    var autosave: Autosave? = null
+        private set
+
+    /** True while "Load from autosave" runs: uapmd-app's "Loading autosave" dialog. */
+    var isLoadingAutosave by mutableStateOf(false)
+        private set
+
+    /** What a failed "Load from autosave" reported, until dismissed ("Load Autosave Failed"). */
+    var autosaveLoadError by mutableStateOf("")
+        private set
+
+    fun dismissAutosaveLoadError() { autosaveLoadError = "" }
+
+    /** Holds snapshots back while "Load from autosave" asks or runs (`MainWindow::handleLoadAutosave`). */
+    fun pauseAutosave(paused: Boolean) = autosave?.setPaused(paused)
+
+    /** The answer to "Load from autosave", or its direct start: `MainWindow::startLoadAutosave`. */
+    fun startLoadAutosave() {
+        val autosave = autosave ?: return
+        val path = autosave.beginLoad()
+        if (path == null) {
+            autosave.setPaused(false)
+            autosaveLoadError = "No autosave is available to load."
+            return
+        }
+        isLoadingAutosave = true
+        replaceProject(onDone = { result ->
+            isLoadingAutosave = false
+            autosave.endLoad(result.success)
+            autosave.setPaused(false)
+            if (!result.success)
+                autosaveLoadError = result.error ?: "Could not load the autosave."
+        }) { done ->
+            // As AndroidSessionPersistence::load: engine off for the load, then back on.
+            val audioEnabled = model.isAudioEngineEnabled
+            if (audioEnabled)
+                model.setAudioEngineEnabled(false)
+            model.loadProjectFromResolvedPath(path, bundleMediaOnSave = true) { result ->
+                if (audioEnabled)
+                    model.setAudioEngineEnabled(true)
+                done(result)
+            }
+        }
+    }
+
+    /** uapmd-app flushes on its way to the background (SDL_EVENT_WILL_ENTER_BACKGROUND). */
+    fun flushAutosave() {
+        if (!isShuttingDown) runCatching { autosave?.flush() }
+    }
+
+    /**
+     * Closes every plug-in UI this app presents, before all instances go (a project
+     * replacement, a plug-in reload). Native presentations close off the UI thread; drawn
+     * editors read their instance until they are disposed, so this waits for that.
+     */
+    private suspend fun closeAllPluginUis() {
+        val presentationsToClose = withContext(uiDispatcher) {
+            nativeUiVisibleInstanceIds = emptySet()
+            nativeUiPresentations.values.toList().also {
+                nativeUiPresentations.clear()
+            }
+        }
+        presentationsToClose.forEach { runCatching { it.close() } }
+        releaseFramebufferEditors()
+        withContext(uiDispatcher) {
+            platformHostedUiInstanceIds = emptySet()
+            framebufferUiInstanceIds = emptySet()
+        }
+    }
+
+    // ── Plug-in reload ──────────────────────────────────────────────────────
+
+    /** `AppModel::isReloadingPlugins()`, as of the last [refresh]. */
+    var isReloadingPlugins by mutableStateOf(false)
+        private set
+
+    /** Set from the request until its completion, covering the UI teardown before the model starts. */
+    private var reloadRequested by mutableStateOf(false)
+
+    /** What uapmd-app's "Reloading plugins..." dialog shows for. */
+    val isPluginReloadInProgress: Boolean get() = reloadRequested || isReloadingPlugins
+
+    /**
+     * What the last reload reported, which uapmd-app shows in its "Reload plugins" dialog
+     * until dismissed: empty after a success, so nothing is shown.
+     */
+    var reloadPluginsMessage by mutableStateOf("")
+        private set
+
+    fun dismissReloadPluginsMessage() { reloadPluginsMessage = "" }
+
+    /**
+     * uapmd-app's "Reload all plugins" (the arrow beside the engine switch): recreates every
+     * plug-in under its existing instance ID, keeping unsaved edits and undo history, e.g.
+     * after an AAP plug-in service died. Plug-in UIs close first, since every instance is
+     * released; the reload itself runs on the model thread, as uapmd-app runs it.
+     */
+    fun reloadAllPlugins() {
+        if (isPluginReloadInProgress || isLoadingProject)
+            return
+        reloadPluginsMessage = ""
+        reloadRequested = true
+        offUiThread {
+            closeAllPluginUis()
+            withContext(uiDispatcher) {
+                model.reloadAllPlugins { error ->
+                    onUiThread {
+                        reloadRequested = false
+                        reloadPluginsMessage = error ?: ""
+                        clearNotePreviews()
+                        // The instances are new objects under the same IDs: nothing derived
+                        // from the old ones may be reused.
+                        projectRevision++
+                        refresh()
+                    }
+                }
+                isReloadingPlugins = model.isReloadingPlugins
             }
         }
     }
@@ -1605,6 +1727,39 @@ class UapmdHost private constructor(val model: AppModel) {
         model.getMidiClipUmpEvents(trackIndex, clipId).clipTempo.takeIf { it > 0.0 } ?: 120.0
 
     /**
+     * uapmd-app's `clipPlaybackBeat` (TimelineEditor.cpp, uapmd 9dfd6e75): where the playhead
+     * is in the MIDI clip's own beats, counted from its source's start (including content
+     * before a trimmed clip start), or null when it is outside the clip. The piano roll and
+     * the step sequencer draw their playhead from it.
+     *
+     * With a master tempo map this inverts the playback schedule exactly, as uapmd-app does.
+     * Without one, uapmd-app walks the clip source's own tempo changes; those are not bound
+     * (`MidiClipSourceNode::tempoChanges()`), so this uses the clip's base tempo throughout,
+     * which matches whenever the clip has no tempo changes of its own.
+     */
+    fun clipPlaybackBeat(trackIndex: Int, clipId: Int): Double? {
+        val sampleRate = model.sampleRate
+        if (sampleRate <= 0 || trackIndex < 0 || trackIndex >= model.timelineTrackCount.toInt())
+            return null
+        val clip = runCatching { model.getTimelineTrack(trackIndex.toUInt()).getClips() }.getOrNull()
+            ?.firstOrNull { it.clipId == clipId } ?: return null
+        if (clip.clipType != ClipType.Midi)
+            return null
+        val position = playheadSeconds * sampleRate
+        // ClipData::getSourcePosition()
+        if (position < clip.positionSamples || position >= clip.positionSamples + clip.durationSamples)
+            return null
+        val sourceSample = clip.sourceOffsetSamples + position - clip.positionSamples
+        val tempoMap = tempoMap
+        if (tempoMap.hasTempoData) {
+            val sourceStart = (clip.positionSamples - clip.sourceOffsetSamples).toDouble() / sampleRate
+            return tempoMap.secondsToBeats(position / sampleRate) -
+                tempoMap.secondsToBeats(maxOf(0.0, sourceStart))
+        }
+        return sourceSample / sampleRate * clipTempo(trackIndex, clipId) / 60.0
+    }
+
+    /**
      * Bakes [pattern] into the clip, keeping every event the editor does not own.
      *
      * Goes through the timeline facade's `replaceMidiClipContent`, which is the
@@ -1985,6 +2140,7 @@ class UapmdHost private constructor(val model: AppModel) {
      */
     fun refresh(structural: Boolean = true) {
         isAudioEngineEnabled = model.isAudioEngineEnabled
+        isReloadingPlugins = model.isReloadingPlugins
         audioWorkerFault = runCatching { model.sequencer.engine.audioWorkers.fault }
             .getOrDefault(AudioWorkerFault.None)
         virtualMidiDevicesEnabled = runCatching { model.virtualMidiDevicesEnabled }.getOrDefault(false)
@@ -2092,6 +2248,12 @@ class UapmdHost private constructor(val model: AppModel) {
         // AppKit one. A second pass would reach model.* after the AppModel is
         // destroyed, which dereferences a null unique_ptr.
         if (isShuttingDown) return
+        // uapmd-app saves pending changes and stops autosave once its main loop ends.
+        autosave?.let { a ->
+            runCatching { a.flush() }
+            runCatching { a.close() }
+        }
+        autosave = null
         isShuttingDown = true
         scope.cancel()
         stopMcp()
@@ -2141,6 +2303,9 @@ class UapmdHost private constructor(val model: AppModel) {
             host.initAddins()
             host.model.notifyUiReady()
             notifyPersistentStorageReadyForPlatform(host.model)
+            // Before the engine starts, as uapmd-app's main_common.cpp. Nothing is restored
+            // automatically: "Load from autosave" does that on request.
+            host.autosave = createAutosave(host.model)
             host.enableAudioEngine(platformStartsWithAudioEngineEnabled)
             startupImportPath()?.let { host.importMidiClip(0, it) }
             current = host

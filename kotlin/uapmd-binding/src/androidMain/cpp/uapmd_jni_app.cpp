@@ -604,9 +604,9 @@ JNI_FN(void, uapmdAppSaveProject)(JNIEnv* env, jclass, jlong app, jstring path, 
     if (path) env->ReleaseStringUTFChars(path, p);
 }
 
-JNI_FN(void, uapmdAppLoadProjectFromResolvedPath)(JNIEnv* env, jclass, jlong app, jstring path, jobject cb) {
+JNI_FN(void, uapmdAppLoadProjectFromResolvedPath)(JNIEnv* env, jclass, jlong app, jstring path, jboolean bundleMediaOnSave, jobject cb) {
     JStr p(env, path);
-    uapmd_app_load_project_from_resolved_path(AM(app), p.c_str(),
+    uapmd_app_load_project_from_resolved_path(AM(app), p.c_str(), bundleMediaOnSave,
         new AppCtx(env, cb, "(ZLjava/lang/String;)V"), app_project_save_trampoline);
 }
 

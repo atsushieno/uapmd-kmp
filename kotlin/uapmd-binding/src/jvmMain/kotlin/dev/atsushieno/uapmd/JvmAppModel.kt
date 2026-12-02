@@ -23,6 +23,10 @@ class JvmAppModel internal constructor(
 
     override val isAudioEngineEnabled: Boolean get() = lib.uapmd_app_is_audio_engine_enabled(handle)
     override fun setAudioEngineEnabled(enabled: Boolean) = lib.uapmd_app_set_audio_engine_enabled(handle, enabled)
+    override val isReloadingPlugins: Boolean get() = lib.uapmd_app_is_reloading_plugins(handle)
+    override fun reloadAllPlugins(completed: (error: String?) -> Unit) =
+        lib.uapmd_app_reload_all_plugins(handle, null, errorOnceCb(completed))
+    override val pluginStateRevision: ULong get() = lib.uapmd_app_plugin_state_revision(handle).toULong()
     override fun shutdownAudioEngine() = lib.uapmd_app_shutdown_audio_engine(handle)
     override fun toggleAudioEngine() = lib.uapmd_app_toggle_audio_engine(handle)
 
@@ -268,8 +272,17 @@ class JvmAppModel internal constructor(
     override fun saveProject(filePath: String, callback: (AppProjectResult) -> Unit) =
         lib.uapmd_app_save_project(handle, filePath, null, projectResultCb(callback))
 
-    override fun loadProjectFromResolvedPath(filePath: String, callback: (AppProjectResult) -> Unit) =
-        lib.uapmd_app_load_project_from_resolved_path(handle, filePath, null, projectResultCb(callback))
+    override fun loadProjectFromResolvedPath(
+        filePath: String, bundleMediaOnSave: Boolean, callback: (AppProjectResult) -> Unit
+    ) = lib.uapmd_app_load_project_from_resolved_path(handle, filePath, bundleMediaOnSave, null, projectResultCb(callback))
+
+    override fun addProjectLoadedListener(listener: () -> Unit): AutoCloseable {
+        val cb = object : dev.atsushieno.uapmd.jna.VoidUserDataCb {
+            override fun invoke(userData: Pointer?) = listener()
+        }
+        val native = lib.uapmd_app_add_project_loaded_listener(handle, null, cb)
+        return JvmNativeListener(cb) { lib.uapmd_app_remove_project_loaded_listener(handle, native) }
+    }
 
     override fun loadProjectFromDocument(handle: DocumentHandle, callback: (AppProjectResult) -> Unit) =
         lib.uapmd_app_load_project_from_document(this.handle, handle.toJna(), null, projectResultCb(callback))

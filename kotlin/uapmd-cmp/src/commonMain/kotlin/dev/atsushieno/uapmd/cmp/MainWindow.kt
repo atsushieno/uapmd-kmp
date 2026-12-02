@@ -1,5 +1,7 @@
 package dev.atsushieno.uapmd.cmp
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,7 +49,7 @@ import dev.atsushieno.uapmd.cmp.ui.FloatingWindowLayer
 import dev.atsushieno.uapmd.cmp.ui.closeDetailsWindowsExcept
 import dev.atsushieno.uapmd.cmp.ui.AddinManagerWindow
 import dev.atsushieno.uapmd.cmp.ui.JsfxSettingsWindow
-import dev.atsushieno.uapmd.cmp.ui.McpSettingsWindow
+import dev.atsushieno.uapmd.cmp.ui.AppSettingsWindow
 import dev.atsushieno.uapmd.cmp.ui.ScriptEditorWindow
 import dev.atsushieno.uapmd.cmp.ui.AudioImportWindow
 import dev.atsushieno.uapmd.cmp.ui.DeviceSettings
@@ -79,7 +81,10 @@ fun MainWindow() {
     // "New Project" always replaces; asking first is the host's job, and only
     // worth doing when there is something to lose.
     var confirmNewProject by remember { mutableStateOf(false) }
+    // uapmd-app's "Load from autosave" confirmation, for a project with unsaved changes.
+    var confirmAutosaveLoad by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
+    val dialogScope = rememberCoroutineScope()
 
     MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
         // uapmd-app's Scale combo rescales the whole UI; overriding the density
@@ -205,7 +210,7 @@ fun MainWindow() {
                             isDeviceSettingsOpen = windows.isOpen("devices"),
                             isAddinsOpen = windows.isOpen("addins"),
                             isScriptOpen = windows.isOpen("script"),
-                            isMcpOpen = windows.isOpen("mcp"),
+                            isAppSettingsOpen = windows.isOpen("appSettings"),
                             onToggleExporter = {
                                 windows.toggle("exporter", "Render To File", DpSize(560.dp, 280.dp)) {
                                     ExporterWindow(host)
@@ -216,9 +221,9 @@ fun MainWindow() {
                                     ScriptEditorWindow(host)
                                 }
                             },
-                            onToggleMcp = {
-                                windows.toggle("mcp", "MCP Settings", DpSize(460.dp, 320.dp)) {
-                                    McpSettingsWindow(host)
+                            onToggleAppSettings = {
+                                windows.toggle("appSettings", "App Settings", DpSize(460.dp, 380.dp)) {
+                                    AppSettingsWindow(host)
                                 }
                             },
                             onToggleAddins = {
@@ -244,6 +249,11 @@ fun MainWindow() {
                             },
                             onNewProject = {
                                 if (host.history.dirty) confirmNewProject = true else host.newProject()
+                            },
+                            // MainWindow::handleLoadAutosave: no snapshot while asking or loading.
+                            onLoadAutosave = {
+                                host.pauseAutosave(true)
+                                if (host.history.dirty) confirmAutosaveLoad = true else host.startLoadAutosave()
                             }
                         )
                         HorizontalDivider()
@@ -267,6 +277,67 @@ fun MainWindow() {
                 TextButton(onClick = { confirmNewProject = false; host.newProject() }) { Text("Discard and Continue") }
             },
             dismissButton = { TextButton(onClick = { confirmNewProject = false }) { Text("Cancel") } }
+        )
+    }
+
+    // uapmd-app's renderLoadAutosaveDialog(): the confirmation, the progress, the failure.
+    if (confirmAutosaveLoad) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Load from autosave") },
+            text = { Text("The current project has unsaved changes.\nLoading the autosave replaces it.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmAutosaveLoad = false
+                    dialogScope.launch {
+                        val handle = host.pickDocumentToSave("project.uapmdz", DocumentFilters.projectToSave)
+                        if (handle == null)
+                            host.pauseAutosave(false)
+                        else
+                            host.saveProjectToDocument(handle) { result ->
+                                if (result.success) host.startLoadAutosave() else host.pauseAutosave(false)
+                            }
+                    }
+                }) { Text("Save Project") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { confirmAutosaveLoad = false; host.startLoadAutosave() }) { Text("Discard") }
+                    TextButton(onClick = { confirmAutosaveLoad = false; host.pauseAutosave(false) }) { Text("Cancel") }
+                }
+            }
+        )
+    }
+    if (host.isLoadingAutosave) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Loading autosave") },
+            text = { Text("Restoring project and plug-ins…") },
+            confirmButton = {}
+        )
+    }
+    if (host.autosaveLoadError.isNotEmpty() && !host.isLoadingAutosave) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Load Autosave Failed") },
+            text = { Text(host.autosaveLoadError) },
+            confirmButton = { TextButton(onClick = { host.dismissAutosaveLoadError() }) { Text("OK") } }
+        )
+    }
+
+    // uapmd-app's "Reload plugins" modal: up while the reload runs, then only if it
+    // reported something, until dismissed.
+    if (host.isPluginReloadInProgress || host.reloadPluginsMessage.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Reload plugins") },
+            text = {
+                Text(if (host.isPluginReloadInProgress) "Reloading plugins..." else host.reloadPluginsMessage)
+            },
+            confirmButton = {
+                if (!host.isPluginReloadInProgress)
+                    TextButton(onClick = { host.dismissReloadPluginsMessage() }) { Text("OK") }
+            }
         )
     }
 

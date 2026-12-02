@@ -49,6 +49,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        // uapmd-app saves pending changes on SDL_EVENT_WILL_ENTER_BACKGROUND, which SDL
+        // raises from onPause: the process may not come back.
+        UapmdHost.current?.flushAutosave()
+    }
+
     @Deprecated("SAF results for the uapmd document provider arrive here.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")

@@ -1,5 +1,6 @@
 package dev.atsushieno.uapmd.cmp.ui
 
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -232,6 +233,21 @@ fun StepSequencerEditor(host: UapmdHost, trackIndex: Int, clipId: Int) {
         val hScroll = rememberScrollState()
         val vScroll = rememberScrollState()
         val density = LocalDensity.current
+        val c = editorPalette
+
+        // uapmd-app's playhead (uapmd 9dfd6e75): the clip-local beat, folded into the loop,
+        // as a step position; nothing past the expanded length.
+        val playbackStep = remember(host.playheadSeconds, host.tempoMap, pattern) {
+            host.clipPlaybackBeat(trackIndex, clipId)?.let { beat ->
+                val tick = beat * pattern.tickResolution
+                val loopTicks = pattern.patternTicks.toDouble()
+                if (tick >= 0.0 && tick < loopTicks * pattern.repetitions)
+                    (tick % loopTicks) / pattern.stepTicks
+                else null
+            }
+        }
+        val laneLabelWidthPx = with(density) { LaneLabelWidth.toPx() }
+        val stepCellWidthPx = with(density) { StepCell.toPx() }
 
         // Every lane is drawn; the grid simply opens scrolled to the kick-drum
         // root so a GM pattern's rows are the ones in view.
@@ -246,7 +262,19 @@ fun StepSequencerEditor(host: UapmdHost, trackIndex: Int, clipId: Int) {
             }
         }
 
-        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(vScroll)) {
+        Column(
+            Modifier.fillMaxWidth().weight(1f)
+                .drawWithContent {
+                    drawContent()
+                    val step = playbackStep ?: return@drawWithContent
+                    val left = laneLabelWidthPx
+                    val right = minOf(size.width, left + pattern.patternSteps * stepCellWidthPx - hScroll.value)
+                    val x = left + (step * stepCellWidthPx).toFloat() - hScroll.value
+                    if (x >= left && x <= right)
+                        drawLine(c.playhead, Offset(x, 0f), Offset(x, size.height), 2f)
+                }
+                .verticalScroll(vScroll)
+        ) {
             Row {
                 Text("Note", style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.width(LaneLabelWidth))
@@ -346,7 +374,7 @@ fun StepSequencerEditor(host: UapmdHost, trackIndex: Int, clipId: Int) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        VelocityMeter(pattern)
+        VelocityMeter(pattern, playbackStep)
 
         Row(
             Modifier.padding(top = 6.dp),
@@ -544,7 +572,7 @@ private fun TypeableSlider(
  * velocity and coloured by note — uapmd-app's velocity/automation panel.
  */
 @Composable
-private fun VelocityMeter(pattern: Pattern) {
+private fun VelocityMeter(pattern: Pattern, playbackStep: Double?) {
     val c = editorPalette
     val density = LocalDensity.current
     val hScroll = rememberScrollState()
@@ -573,6 +601,11 @@ private fun VelocityMeter(pattern: Pattern) {
             }
             val end = labelWidthPx + pattern.patternSteps * stepWidthPx
             drawLine(c.tableRowDivider, Offset(end, 0f), Offset(end, bottom), 1f)
+            playbackStep?.let { step ->
+                val x = labelWidthPx + (step * stepWidthPx).toFloat()
+                if (x >= labelWidthPx && x <= end)
+                    drawLine(c.playhead, Offset(x, 0f), Offset(x, bottom), 2f)
+            }
         }
     }
 }

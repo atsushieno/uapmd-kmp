@@ -147,6 +147,21 @@ class AndroidTimelineFacade internal constructor(
         return ProjectResult(arr[0] == "1", arr[1])
     }
 
+    override val hasActiveProjectIO: Boolean get() = JniBridge.uapmdTlHasActiveProjectIo(handle)
+
+    override fun saveProject(filePath: String, options: ProjectSaveOptions, callback: (ProjectResult) -> Unit) =
+        JniBridge.uapmdTlSaveProject(handle, filePath,
+            options.excludedTrackIndexes.takeIf { it.isNotEmpty() }?.toIntArray(),
+            options.emitDocumentEvent, options.markHistorySaved, options.copyMediaFiles, options.preserveEmptyTracks,
+            options.recoveryAudioPath != null, AndroidSaveCallbacks(options.recoveryAudioPath, callback))
+
+    override val projectDocumentRevision: ULong get() = JniBridge.uapmdTlProjectDocumentRevision(handle).toULong()
+
+    override fun addProjectDocumentEventListener(listener: ProjectDocumentEventListener): AutoCloseable {
+        val native = JniBridge.uapmdTlAddProjectDocumentEventListener(handle, AndroidDocumentEventCallback(listener))
+        return AndroidNativeListener { JniBridge.uapmdTlRemoveProjectDocumentEventListener(handle, native) }
+    }
+
     override val masterTempoMap: TempoMap
         get() = AndroidTempoMap(JniBridge.uapmdTlMasterTempoMap(handle))
 

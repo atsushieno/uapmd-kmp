@@ -64,6 +64,20 @@ class NativeSequencerEngine internal constructor(
     override fun isTrackBusy(trackIndex: Int) = uapmd_engine_is_track_busy(handle, trackIndex)
     override fun trackFreezeErrorMessage(trackIndex: Int): String =
         readCString { buf, size -> uapmd_engine_track_freeze_error_message(handle, trackIndex, buf, size) }
+    override val isReloadingPlugins: Boolean get() = uapmd_engine_is_reloading_plugins(handle)
+    override val pluginReloadBlocker: String
+        get() = readCString { buf, size -> uapmd_engine_plugin_reload_blocker(handle, buf, size) }
+    override fun unloadedPluginState(instanceId: Int): ByteArray? {
+        if (!uapmd_engine_has_unloaded_plugin_state(handle, instanceId)) return null
+        val size = uapmd_engine_unloaded_plugin_state(handle, instanceId, null, 0u).toInt()
+        val bytes = ByteArray(size)
+        if (size > 0)
+            bytes.usePinned { uapmd_engine_unloaded_plugin_state(handle, instanceId, it.addressOf(0).reinterpret(), size.toULong()) }
+        return bytes
+    }
+    override fun reloadAllPlugins(beforeRelease: (instanceId: Int) -> Unit, completed: (error: String?) -> Unit) =
+        uapmd_engine_reload_all_plugins(handle, StableRef.create(NativeReloadCallbacks(beforeRelease, completed)).asCPointer(),
+            nativeReleaseTrampoline, nativeReloadCompletedTrampoline)
     override fun trackFrozenAudioSummary(trackIndex: Int): FrozenAudioSummary? = memScoped {
         val out = alloc<uapmd_frozen_audio_summary_t>()
         if (!uapmd_engine_track_frozen_audio_summary(handle, trackIndex, out.ptr)) return@memScoped null

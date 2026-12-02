@@ -31,6 +31,25 @@ interface AppModel {
     val isAudioEngineEnabled: Boolean
     fun setAudioEngineEnabled(enabled: Boolean)
     /**
+     * `AppModel::isReloadingPlugins()`: true while [reloadAllPlugins] runs. Undo, redo, project
+     * loads, new project, render, plug-in removal and the audio engine switch are refused meanwhile.
+     */
+    val isReloadingPlugins: Boolean
+    /**
+     * `AppModel::reloadAllPlugins()`, uapmd-app's "Reload all plugins": releases the audio
+     * device and recreates every plug-in of the project under its existing instance ID, keeping
+     * unsaved edits and undo history (e.g. after an AAP plug-in service died). Call it on the
+     * model thread. [completed] receives null on success or the error, on the model thread,
+     * possibly before this returns when the reload cannot start.
+     */
+    fun reloadAllPlugins(completed: (error: String?) -> Unit)
+    /**
+     * `AppModel::pluginStateRevision()`: counts plug-in state changes the plug-ins reported
+     * themselves (not ones caused by a reload or freeze). Autosave compares it to tell whether
+     * there is anything new to save.
+     */
+    val pluginStateRevision: ULong
+    /**
      * `AppModel::shutdownAudioEngine()`: the final engine-off for application
      * teardown, done synchronously on the calling (main) thread with no audible
      * tail drain. uapmd-app calls it after [stopPluginScanning] and before tearing
@@ -221,9 +240,21 @@ interface AppModel {
     /**
      * `AppModel::loadProjectFromResolvedPath`: loads a `.uapmd`, or extracts a `.uapmdz`
      * and loads that, keeping the extracted files while the project is open and marking
-     * its clips so the next save packs them again.
+     * its clips so the next save packs them again. [bundleMediaOnSave] does the same for a plain
+     * `.uapmd`: pass true for a private recovery document (an autosave), whose media a later
+     * user save must bundle.
      */
-    fun loadProjectFromResolvedPath(filePath: String, callback: (AppProjectResult) -> Unit)
+    fun loadProjectFromResolvedPath(
+        filePath: String,
+        bundleMediaOnSave: Boolean = false,
+        callback: (AppProjectResult) -> Unit
+    )
+    /**
+     * `AppModel::projectLoaded`: [listener] runs on the model thread after a load through
+     * [loadProjectFromResolvedPath] / [loadProjectFromDocument], or [newProject], has replaced
+     * the document (not after [loadProject]). Close the result to stop it.
+     */
+    fun addProjectLoadedListener(listener: () -> Unit): AutoCloseable
     /**
      * `AppModel::loadProjectFromDocument`, uapmd-app's Load Project: resolves a handle
      * from [documentProvider]'s [DocumentProvider.pickOpenDocuments], keeps the audio

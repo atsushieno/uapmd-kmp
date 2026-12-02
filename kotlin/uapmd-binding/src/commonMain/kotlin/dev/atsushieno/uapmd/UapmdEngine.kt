@@ -47,6 +47,23 @@ interface SequencerEngine {
      * audio, or null when it has none.
      */
     fun trackFrozenAudioSummary(trackIndex: Int): FrozenAudioSummary?
+
+    // ─── Plug-in reload (low level; applications use AppModel.reloadAllPlugins) ───
+
+    val isReloadingPlugins: Boolean
+    /** `SequencerEngine::pluginReloadBlocker()`: why a reload cannot start now, or empty. */
+    val pluginReloadBlocker: String
+    /**
+     * `SequencerEngine::unloadedPluginState()`: during a reload, the captured state of an
+     * instance that is not recreated yet, or null.
+     */
+    fun unloadedPluginState(instanceId: Int): ByteArray?
+    /**
+     * `SequencerEngine::reloadAllPlugins()`: run on the control thread with the device and
+     * plug-in processing stopped. [beforeRelease] runs for each instance just before it is
+     * released; [completed] runs once at the end with null on success or the error.
+     */
+    fun reloadAllPlugins(beforeRelease: (instanceId: Int) -> Unit, completed: (error: String?) -> Unit)
     fun addEmptyTrack(): Int
     fun addPluginToTrack(
         trackIndex: Int,

@@ -684,6 +684,28 @@ void uapmd_plugin_host_delete_instance(uapmd_plugin_host_t host, int32_t instanc
     H(host)->deletePluginInstance(instance_id);
 }
 
+void uapmd_plugin_host_recreate_instance(uapmd_plugin_host_t host,
+                                         int32_t instance_id,
+                                         uint32_t sample_rate,
+                                         uint32_t buffer_size,
+                                         int32_t main_input_channels,
+                                         int32_t main_output_channels,
+                                         bool offline_mode,
+                                         const char* format,
+                                         const char* plugin_id,
+                                         void* user_data,
+                                         uapmd_recreate_instance_cb_t completed) {
+    std::optional<uint32_t> inCh = main_input_channels >= 0 ? std::optional<uint32_t>(main_input_channels) : std::nullopt;
+    std::optional<uint32_t> outCh = main_output_channels >= 0 ? std::optional<uint32_t>(main_output_channels) : std::nullopt;
+    H(host)->recreatePluginInstance(instance_id, sample_rate, buffer_size, inCh, outCh, offline_mode,
+        format ? format : "", plugin_id ? plugin_id : "",
+        [completed, user_data](std::string error) {
+            restoreJvmSignalHandlers();
+            if (completed)
+                completed(error.empty() ? nullptr : error.c_str(), user_data);
+        });
+}
+
 uapmd_plugin_instance_t uapmd_plugin_host_get_instance(uapmd_plugin_host_t host, int32_t instance_id) {
     return reinterpret_cast<uapmd_plugin_instance_t>(H(host)->getInstance(instance_id));
 }

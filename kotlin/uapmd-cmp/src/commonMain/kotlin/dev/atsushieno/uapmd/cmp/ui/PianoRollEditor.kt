@@ -203,6 +203,11 @@ fun PianoRollEditor(
 
     val highest = TopNote
     val clipSeconds = remember(session, revision) { session?.durationSeconds ?: 4.0 }
+    // uapmd-app draws the playhead over the grid (uapmd 9dfd6e75), from the clip-local beat at
+    // the clip's own tempo, the same reference the grid's beat lines use.
+    val playbackBeat = remember(host.playheadSeconds, host.tempoMap, host.projectRevision, revision) {
+        host.clipPlaybackBeat(trackIndex, clipId)
+    }
     // Only sets where the snap lines fall; the session itself is in seconds.
     val bpm = remember(host.timeline?.tempo) {
         host.timeline?.tempo?.takeIf { it > 0.0 } ?: 120.0
@@ -550,6 +555,11 @@ fun PianoRollEditor(
                                 else c.noteFill.copy(alpha = 0.4f + 0.6f * n.velocity),
                                 Offset(x, y + 1f), Size(w, noteHeight - 2f)
                             )
+                        }
+                        playbackBeat?.let { beat ->
+                            val x = (beat * 60.0 / clipTempo * pixelsPerSecond).toFloat()
+                            if (x >= 0f && x <= size.width)
+                                drawLine(c.playhead, Offset(x, 0f), Offset(x, size.height), 2f)
                         }
                     }
                 }

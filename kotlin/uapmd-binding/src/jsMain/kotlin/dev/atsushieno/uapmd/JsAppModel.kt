@@ -328,11 +328,22 @@ class JsAppModel internal constructor(internal val handle: Int) : AppModel {
         withJsDocumentHandle(handle) { h -> jsMod._uapmd_app_save_project_to_document(this.handle, h, 0, slot) }
     }
 
-    override fun loadProjectFromResolvedPath(filePath: String, callback: (AppProjectResult) -> Unit) {
+    override fun loadProjectFromResolvedPath(
+        filePath: String, bundleMediaOnSave: Boolean, callback: (AppProjectResult) -> Unit
+    ) {
         withJsCString(filePath) { p ->
-            jsMod._uapmd_app_load_project_from_resolved_path(handle, p, 0, makeJsProjectSave(callback))
+            jsMod._uapmd_app_load_project_from_resolved_path(handle, p, bundleMediaOnSave, 0, makeJsProjectSave(callback))
         }
     }
+
+    override fun addProjectLoadedListener(listener: () -> Unit): AutoCloseable =
+        jsAddProjectLoadedListener(handle, listener)
+
+    override val isReloadingPlugins: Boolean get() = jsMod._uapmd_app_is_reloading_plugins(handle) as Boolean
+    override fun reloadAllPlugins(completed: (error: String?) -> Unit) {
+        jsMod._uapmd_app_reload_all_plugins(handle, 0, makeJsErrorOnce(completed))
+    }
+    override val pluginStateRevision: ULong get() = jsULong(jsMod._uapmd_app_plugin_state_revision(handle))
 
     override fun loadProjectFromDocument(handle: DocumentHandle, callback: (AppProjectResult) -> Unit) {
         val slot = makeJsProjectSave(callback)

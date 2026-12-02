@@ -61,6 +61,10 @@ class AndroidAppModel internal constructor(internal val handle: Long) : AppModel
 
     override val isAudioEngineEnabled: Boolean get() = JniBridge.uapmdAppIsAudioEngineEnabled(handle)
     override fun setAudioEngineEnabled(enabled: Boolean) = JniBridge.uapmdAppSetAudioEngineEnabled(handle, enabled)
+    override val isReloadingPlugins: Boolean get() = JniBridge.uapmdAppIsReloadingPlugins(handle)
+    override fun reloadAllPlugins(completed: (error: String?) -> Unit) =
+        JniBridge.uapmdAppReloadAllPlugins(handle, AppErrorCallback(completed))
+    override val pluginStateRevision: ULong get() = JniBridge.uapmdAppPluginStateRevision(handle).toULong()
     override fun shutdownAudioEngine() = JniBridge.uapmdAppShutdownAudioEngine(handle)
     override fun toggleAudioEngine() = JniBridge.uapmdAppToggleAudioEngine(handle)
 
@@ -259,10 +263,16 @@ class AndroidAppModel internal constructor(internal val handle: Long) : AppModel
         JniBridge.uapmdAppSaveProjectToDocument(this.handle, handle.id, handle.displayName, handle.mimeType,
             AppProjectSaveCallback { success, error -> callback(DocumentIOResult(success, error)) })
 
-    override fun loadProjectFromResolvedPath(filePath: String, callback: (AppProjectResult) -> Unit) =
-        JniBridge.uapmdAppLoadProjectFromResolvedPath(handle, filePath, AppProjectSaveCallback { success, error ->
+    override fun loadProjectFromResolvedPath(
+        filePath: String, bundleMediaOnSave: Boolean, callback: (AppProjectResult) -> Unit
+    ) = JniBridge.uapmdAppLoadProjectFromResolvedPath(handle, filePath, bundleMediaOnSave, AppProjectSaveCallback { success, error ->
             callback(AppProjectResult(success, error))
         })
+
+    override fun addProjectLoadedListener(listener: () -> Unit): AutoCloseable {
+        val native = JniBridge.uapmdAppAddProjectLoadedListener(handle, Runnable { listener() })
+        return AndroidNativeListener { JniBridge.uapmdAppRemoveProjectLoadedListener(handle, native) }
+    }
 
     override fun loadProjectFromDocument(handle: DocumentHandle, callback: (AppProjectResult) -> Unit) =
         JniBridge.uapmdAppLoadProjectFromDocument(this.handle, handle.id, handle.displayName, handle.mimeType,

@@ -16,6 +16,10 @@ class WasmJsAppModel internal constructor(internal val handle: Int) : AppModel {
 
     override val isAudioEngineEnabled: Boolean get() = wasmMod.uapmdAppIsAudioEngineEnabled(handle)
     override fun setAudioEngineEnabled(enabled: Boolean) = wasmMod.uapmdAppSetAudioEngineEnabled(handle, enabled)
+    override val isReloadingPlugins: Boolean get() = wasmMod.uapmdAppIsReloadingPlugins(handle)
+    override fun reloadAllPlugins(completed: (error: String?) -> Unit) =
+        wasmMod.uapmdAppReloadAllPlugins(handle, 0, wasmErrorOncePtr(completed))
+    override val pluginStateRevision: ULong get() = wasmMod.uapmdAppPluginStateRevision(handle).toULong()
     override fun shutdownAudioEngine() = wasmMod.uapmdAppShutdownAudioEngine(handle)
     override fun toggleAudioEngine() = wasmMod.uapmdAppToggleAudioEngine(handle)
 
@@ -283,9 +287,16 @@ class WasmJsAppModel internal constructor(internal val handle: Int) : AppModel {
         withWasmDocumentHandle(handle) { h -> wasmMod.uapmdAppSaveProjectToDocument(this.handle, h, 0, cbPtr) }
     }
 
-    override fun loadProjectFromResolvedPath(filePath: String, callback: (AppProjectResult) -> Unit) {
-        withCStringKt(filePath) { p -> wasmMod.uapmdAppLoadProjectFromResolvedPath(handle, p, 0, appProjectSavePtr(callback)) }
+    override fun loadProjectFromResolvedPath(
+        filePath: String, bundleMediaOnSave: Boolean, callback: (AppProjectResult) -> Unit
+    ) {
+        withCStringKt(filePath) { p ->
+            wasmMod.uapmdAppLoadProjectFromResolvedPath(handle, p, bundleMediaOnSave, 0, appProjectSavePtr(callback))
+        }
     }
+
+    override fun addProjectLoadedListener(listener: () -> Unit): AutoCloseable =
+        wasmAddProjectLoadedListener(handle, listener)
 
     override fun loadProjectFromDocument(handle: DocumentHandle, callback: (AppProjectResult) -> Unit) {
         val cbPtr = appProjectSavePtr(callback)

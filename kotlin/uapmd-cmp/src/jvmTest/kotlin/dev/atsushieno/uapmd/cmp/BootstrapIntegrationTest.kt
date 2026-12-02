@@ -852,7 +852,7 @@ private fun checkBootstrap(model: AppModel, check: (String, Boolean) -> Unit) {
                 Thread.sleep(50)
             return result
         }
-        val reloaded = awaitProject { model.loadProjectFromResolvedPath(docPath.absolutePath, it) }
+        val reloaded = awaitProject { model.loadProjectFromResolvedPath(docPath.absolutePath, callback = it) }
         println("   loadProjectFromResolvedPath -> $reloaded")
         check("loadProjectFromResolvedPath loads the archive", reloaded?.success == true)
         val resaved = java.io.File(System.getProperty("java.io.tmpdir"), "uapmd-cmp-probe-doc2.uapmdz")

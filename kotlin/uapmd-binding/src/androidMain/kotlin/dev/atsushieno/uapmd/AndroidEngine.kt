@@ -65,6 +65,12 @@ class AndroidSequencerEngine internal constructor(
     override fun isTrackBusy(trackIndex: Int) = JniBridge.uapmdEngineIsTrackBusy(handle, trackIndex)
     override fun trackFreezeErrorMessage(trackIndex: Int): String =
         JniBridge.uapmdEngineTrackFreezeErrorMessage(handle, trackIndex)
+    override val isReloadingPlugins: Boolean get() = JniBridge.uapmdEngineIsReloadingPlugins(handle)
+    override val pluginReloadBlocker: String get() = JniBridge.uapmdEnginePluginReloadBlocker(handle)
+    override fun unloadedPluginState(instanceId: Int): ByteArray? =
+        JniBridge.uapmdEngineUnloadedPluginState(handle, instanceId)
+    override fun reloadAllPlugins(beforeRelease: (instanceId: Int) -> Unit, completed: (error: String?) -> Unit) =
+        JniBridge.uapmdEngineReloadAllPlugins(handle, AndroidReloadCallbacks(beforeRelease, completed))
     override fun trackFrozenAudioSummary(trackIndex: Int): FrozenAudioSummary? {
         val a = JniBridge.uapmdEngineTrackFrozenAudioSummary(handle, trackIndex) ?: return null
         return FrozenAudioSummary(a[0].toLong(), a[1].toLong().toULong(), a[2].toUInt(), a[3].toFloat(), a[4])

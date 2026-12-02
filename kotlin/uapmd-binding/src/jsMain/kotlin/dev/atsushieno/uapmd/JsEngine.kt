@@ -99,6 +99,13 @@ class JsSequencerEngine internal constructor(
         }
 
     // uapmd_frozen_audio_summary_t: i64 @0, u64 @8, u32 @16, f32 @20, f64 @24 (sizeof 32).
+    override val isReloadingPlugins: Boolean get() = jsMod._uapmd_engine_is_reloading_plugins(handle) as Boolean
+    override val pluginReloadBlocker: String
+        get() = readJsString(handle) { h, buf, size -> jsMod._uapmd_engine_plugin_reload_blocker(h, buf, size) as Int }
+    override fun unloadedPluginState(instanceId: Int): ByteArray? = jsUnloadedPluginState(handle, instanceId)
+    override fun reloadAllPlugins(beforeRelease: (instanceId: Int) -> Unit, completed: (error: String?) -> Unit) =
+        jsReloadEnginePlugins(handle, beforeRelease, completed)
+
     override fun trackFrozenAudioSummary(trackIndex: Int): FrozenAudioSummary? {
         val out = jsMod._malloc(32) as Int
         return try {

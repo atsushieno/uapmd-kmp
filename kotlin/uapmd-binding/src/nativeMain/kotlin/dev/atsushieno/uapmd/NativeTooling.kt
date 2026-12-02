@@ -167,6 +167,8 @@ actual var applicationDataDirectory: String
     get() = readCString { buf, size -> uapmd_application_data_directory_get(buf, size) }
     set(value) { uapmd_application_data_directory_set(value) }
 
+actual fun processQueuedEventLoopTasks() = uapmd_event_loop_process_queued_tasks()
+
 actual var applicationCacheDirectory: String
     get() = readCString { buf, size -> uapmd_application_cache_directory_get(buf, size) }
     set(value) { uapmd_application_cache_directory_set(value) }

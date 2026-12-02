@@ -71,6 +71,26 @@ class JvmSequencerEngine internal constructor(
     override fun isTrackBusy(trackIndex: Int) = lib.uapmd_engine_is_track_busy(handle, trackIndex)
     override fun trackFreezeErrorMessage(trackIndex: Int): String =
         readJvmString { buf, size -> lib.uapmd_engine_track_freeze_error_message(handle, trackIndex, buf, size) }
+    override val isReloadingPlugins: Boolean get() = lib.uapmd_engine_is_reloading_plugins(handle)
+    override val pluginReloadBlocker: String
+        get() = readJvmString { buf, size -> lib.uapmd_engine_plugin_reload_blocker(handle, buf, size) }
+    override fun unloadedPluginState(instanceId: Int): ByteArray? {
+        if (!lib.uapmd_engine_has_unloaded_plugin_state(handle, instanceId)) return null
+        val size = lib.uapmd_engine_unloaded_plugin_state(handle, instanceId, null, 0).toInt()
+        val buf = ByteArray(size)
+        if (size > 0) lib.uapmd_engine_unloaded_plugin_state(handle, instanceId, buf, size.toLong())
+        return buf
+    }
+    override fun reloadAllPlugins(beforeRelease: (instanceId: Int) -> Unit, completed: (error: String?) -> Unit) {
+        val release = object : dev.atsushieno.uapmd.jna.InstanceIdCb {
+            override fun invoke(instanceId: Int, userData: Pointer?) = beforeRelease(instanceId)
+        }
+        liveAppCallbacks.add(release)
+        lib.uapmd_engine_reload_all_plugins(handle, null, release, errorOnceCb { error ->
+            liveAppCallbacks.remove(release)
+            completed(error)
+        })
+    }
     override fun trackFrozenAudioSummary(trackIndex: Int): FrozenAudioSummary? {
         val out = dev.atsushieno.uapmd.jna.UapmdFrozenAudioSummary()
         if (!lib.uapmd_engine_track_frozen_audio_summary(handle, trackIndex, out)) return null

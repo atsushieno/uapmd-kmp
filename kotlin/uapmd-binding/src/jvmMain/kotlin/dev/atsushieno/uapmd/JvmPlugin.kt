@@ -342,6 +342,13 @@ class JvmPluginHost internal constructor(
     override fun deleteInstance(instanceId: Int) =
         lib.uapmd_plugin_host_delete_instance(handle, instanceId)
 
+    override fun recreateInstance(
+        instanceId: Int, sampleRate: UInt, bufferSize: UInt,
+        mainInputChannels: Int, mainOutputChannels: Int, offlineMode: Boolean,
+        format: String, pluginId: String, completed: (error: String?) -> Unit
+    ) = lib.uapmd_plugin_host_recreate_instance(handle, instanceId, sampleRate.toInt(), bufferSize.toInt(),
+        mainInputChannels, mainOutputChannels, offlineMode, format, pluginId, null, errorOnceCb(completed))
+
     override fun getInstance(instanceId: Int): PluginInstance? =
         lib.uapmd_plugin_host_get_instance(handle, instanceId)?.let {
             JvmPluginInstance(it, handle, instanceId)

@@ -64,6 +64,23 @@ UAPMD_C_EXPORT uint32_t uapmd_app_track_count(uapmd_app_model_t app);
 UAPMD_C_EXPORT bool uapmd_app_is_scanning(uapmd_app_model_t app);
 UAPMD_C_EXPORT bool uapmd_app_is_audio_engine_enabled(uapmd_app_model_t app);
 UAPMD_C_EXPORT void uapmd_app_set_audio_engine_enabled(uapmd_app_model_t app, bool enabled);
+
+/* AppModel::isReloadingPlugins(): true while uapmd_app_reload_all_plugins() runs. Undo, redo,
+ * project loads, new project, render, plug-in removal and the audio engine switch are refused
+ * meanwhile. */
+UAPMD_C_EXPORT bool uapmd_app_is_reloading_plugins(uapmd_app_model_t app);
+/* AppModel::reloadAllPlugins(), uapmd-app's "Reload all plugins": releases the audio device and
+ * recreates every plug-in of the project under its existing instance ID, keeping unsaved edits
+ * and undo history (e.g. after an AAP plug-in service died). Call it on the model thread.
+ * `completed` receives NULL on success, or the error (valid only during the call); it runs on
+ * the model thread, possibly before this returns when the reload cannot start. */
+typedef void (*uapmd_app_plugin_reload_cb_t)(const char* error, void* user_data);
+UAPMD_C_EXPORT void uapmd_app_reload_all_plugins(uapmd_app_model_t app, void* user_data,
+                                                 uapmd_app_plugin_reload_cb_t completed);
+/* AppModel::pluginStateRevision(): counts plug-in state changes the plug-ins reported
+ * themselves (not ones caused by a reload or freeze). Autosave compares it to tell whether
+ * there is anything new to save. */
+UAPMD_C_EXPORT uint64_t uapmd_app_plugin_state_revision(uapmd_app_model_t app);
 /* AppModel::shutdownAudioEngine(): the final, synchronous engine-off for
  * application teardown. It stops the transport, mutes the output and stops plugin
  * processing on the calling (main) thread, with no audible tail drain. Call it
@@ -895,9 +912,21 @@ UAPMD_C_EXPORT uapmd_app_project_result_t uapmd_app_save_project_sync(uapmd_app_
 UAPMD_C_EXPORT uapmd_app_project_result_t uapmd_app_load_project(uapmd_app_model_t app, const char* file_path);
 /* AppModel::loadProjectFromResolvedPath: loads a .uapmd, or extracts a .uapmdz and loads
  * that, keeping the extracted files while the project is open and marking its clips so the
- * next save packs them again. */
+ * next save packs them again. bundle_media_on_save does the same for a plain .uapmd: pass true
+ * for a private recovery document (an autosave), whose media a later user save must bundle. */
 UAPMD_C_EXPORT void uapmd_app_load_project_from_resolved_path(uapmd_app_model_t app, const char* file_path,
+                                                                 bool bundle_media_on_save,
                                                                  void* user_data, uapmd_project_save_cb_t callback);
+/* AppModel::projectLoaded: `callback` runs on the model thread after a load through
+ * uapmd_app_load_project_from_resolved_path() / _from_document(), or uapmd_app_new_project(),
+ * has replaced the document (not after uapmd_app_load_project()). Returns a handle for uapmd_app_remove_project_loaded_listener();
+ * remove it before user_data goes away. */
+typedef struct uapmd_app_project_loaded_listener* uapmd_app_project_loaded_listener_t;
+typedef void (*uapmd_app_project_loaded_cb_t)(void* user_data);
+UAPMD_C_EXPORT uapmd_app_project_loaded_listener_t uapmd_app_add_project_loaded_listener(
+    uapmd_app_model_t app, void* user_data, uapmd_app_project_loaded_cb_t callback);
+UAPMD_C_EXPORT void uapmd_app_remove_project_loaded_listener(uapmd_app_model_t app,
+                                                             uapmd_app_project_loaded_listener_t listener);
 /* AppModel::loadProjectFromDocument, uapmd-app's Load Project: resolves a handle picked
  * from the app's document provider, keeps the audio engine off for the load and restores
  * it, then loads as uapmd_app_load_project_from_resolved_path(). */

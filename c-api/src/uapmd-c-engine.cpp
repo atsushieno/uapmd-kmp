@@ -8,10 +8,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
 #include <functional>
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <atomic>
 #include <deque>
 #include <future>
@@ -394,6 +396,39 @@ static size_t copy_out_bytes(const std::vector<uint8_t>& src, uint8_t* buf, size
     return to_copy;
 }
 
+bool uapmd_engine_is_reloading_plugins(uapmd_sequencer_engine_t engine) {
+    return E(engine)->isReloadingPlugins();
+}
+
+size_t uapmd_engine_plugin_reload_blocker(uapmd_sequencer_engine_t engine, char* buf, size_t buf_size) {
+    return copy_out_string(E(engine)->pluginReloadBlocker(), buf, buf_size);
+}
+
+bool uapmd_engine_has_unloaded_plugin_state(uapmd_sequencer_engine_t engine, int32_t instance_id) {
+    return E(engine)->unloadedPluginState(instance_id) != nullptr;
+}
+
+size_t uapmd_engine_unloaded_plugin_state(uapmd_sequencer_engine_t engine, int32_t instance_id,
+                                          uint8_t* buf, size_t buf_size) {
+    const auto* state = E(engine)->unloadedPluginState(instance_id);
+    return state ? copy_out_bytes(*state, buf, buf_size) : 0;
+}
+
+void uapmd_engine_reload_all_plugins(uapmd_sequencer_engine_t engine, void* user_data,
+                                     uapmd_engine_plugin_release_cb_t before_release,
+                                     uapmd_engine_plugin_reload_cb_t completed) {
+    E(engine)->reloadAllPlugins(
+        [user_data, before_release](int32_t instanceId) {
+            if (before_release)
+                before_release(instanceId, user_data);
+        },
+        [user_data, completed](std::string error) {
+            restoreJvmSignalHandlers();
+            if (completed)
+                completed(error.empty() ? nullptr : error.c_str(), user_data);
+        });
+}
+
 size_t uapmd_engine_track_freeze_error_message(uapmd_sequencer_engine_t engine, int32_t track_index,
                                                char* buf, size_t buf_size) {
     return copy_out_string(engine ? E(engine)->frozenTrackManager().errorMessageForTrack(track_index)
@@ -709,6 +744,142 @@ uapmd_project_result_t uapmd_tl_new_project(uapmd_timeline_facade_t tl) {
     auto r = promise->get_future().get();
     tl_error = r.error;
     return { r.success, tl_error.empty() ? nullptr : tl_error.c_str() };
+}
+
+bool uapmd_tl_has_active_project_io(uapmd_timeline_facade_t tl) {
+    return TF(tl)->hasActiveProjectIO();
+}
+
+struct uapmd_recovery_audio_path_result {
+    std::optional<std::string> path;
+    std::optional<std::string> error;
+};
+
+void uapmd_recovery_audio_path_set_result(uapmd_recovery_audio_path_result_t result,
+                                          const char* path, const char* error) {
+    if (!result) return;
+    if (error)
+        result->error = error;
+    else if (path)
+        result->path = path;
+}
+
+void uapmd_tl_save_project(uapmd_timeline_facade_t tl, const char* file_path,
+                           const int32_t* excluded_track_indexes, uint32_t excluded_track_count,
+                           bool emit_document_event, bool mark_history_saved,
+                           bool copy_media_files, bool preserve_empty_tracks,
+                           uapmd_recovery_audio_path_cb_t recovery_audio_path,
+                           void* user_data, uapmd_project_load_cb_t callback) {
+    uapmd::TimelineFacade::ProjectSaveOptions options;
+    if (excluded_track_indexes)
+        options.excludedTrackIndexes.assign(excluded_track_indexes, excluded_track_indexes + excluded_track_count);
+    options.emitDocumentEvent = emit_document_event;
+    options.markHistorySaved = mark_history_saved;
+    options.copy_media_files = copy_media_files;
+    options.preserve_empty_tracks = preserve_empty_tracks;
+    if (recovery_audio_path)
+        options.recovery_audio_path = [recovery_audio_path, user_data](const std::filesystem::path& source,
+                                                                       std::string& error) -> std::filesystem::path {
+            uapmd_recovery_audio_path_result result;
+            const auto sourceString = source.string();
+            recovery_audio_path(sourceString.c_str(), &result, user_data);
+            if (result.error) {
+                error = *result.error;
+                return {};
+            }
+            return result.path ? std::filesystem::path{*result.path} : source;
+        };
+    TF(tl)->saveProject(file_path ? file_path : "", std::move(options),
+        [callback, user_data](uapmd::TimelineFacade::ProjectResult r) {
+            if (callback)
+                callback(r.success, r.error.empty() ? nullptr : r.error.c_str(), user_data);
+        });
+}
+
+namespace {
+    class CProjectDocumentEventListener final : public uapmd::ProjectDocumentEventListener {
+        void* user_data_;
+        uapmd_project_document_event_cb_t callback_;
+
+        void marker(int32_t kind) const {
+            uapmd_project_document_event_t e{};
+            e.kind = kind;
+            callback_(&e, user_data_);
+        }
+
+        void forward(const uapmd::ProjectDocumentEvent& event) const {
+            const auto optionalString = [](const std::optional<uapmd::ProjectObjectId>& value) {
+                return value ? value->c_str() : nullptr;
+            };
+            const std::string type{event.type()};
+            uapmd_project_document_event_t e{};
+            e.kind = static_cast<int32_t>(event.kind());
+            e.type = type.empty() ? nullptr : type.c_str();
+            e.revision = event.revision();
+            e.previous_revision = event.previousRevision();
+            e.full_resync_recommended = event.fullResyncRecommended();
+            e.project_id = optionalString(event.projectId());
+            e.track_id = optionalString(event.trackId());
+            e.clip_id = optionalString(event.clipId());
+            e.audio_source_id = optionalString(event.audioSourceId());
+            e.has_track_index = event.trackIndex().has_value();
+            e.track_index = event.trackIndex().value_or(-1);
+            e.has_clip_numeric_id = event.clipNumericId().has_value();
+            e.clip_numeric_id = event.clipNumericId().value_or(-1);
+            callback_(&e, user_data_);
+        }
+
+    public:
+        CProjectDocumentEventListener(void* userData, uapmd_project_document_event_cb_t callback)
+            : user_data_(userData), callback_(callback) {}
+
+        void transactionBegan() override { marker(UAPMD_DOCUMENT_EVENT_TRANSACTION_BEGAN); }
+        void transactionEnded() override { marker(UAPMD_DOCUMENT_EVENT_TRANSACTION_ENDED); }
+        void projectLoaded(const uapmd::ProjectDocumentEvent& e) override { forward(e); }
+        void projectClosing(const uapmd::ProjectDocumentEvent& e) override { forward(e); }
+        void projectSaved(const uapmd::ProjectDocumentEvent& e) override { forward(e); }
+        void masterTrackChanged(const uapmd::ProjectDocumentEvent& e) override { forward(e); }
+        void trackAdded(const uapmd::ProjectDocumentEvent& e) override { forward(e); }
+        void trackRemoved(const uapmd::ProjectDocumentEvent& e) override { forward(e); }
+        void trackChanged(const uapmd::ProjectDocumentEvent& e) override { forward(e); }
+        void clipAdded(const uapmd::ProjectDocumentEvent& e) override { forward(e); }
+        void clipRemoved(const uapmd::ProjectDocumentEvent& e) override { forward(e); }
+        void clipChanged(const uapmd::ProjectDocumentEvent& e) override { forward(e); }
+        void audioSourceAdded(const uapmd::ProjectDocumentEvent& e) override { forward(e); }
+        void audioSourceRemoved(const uapmd::ProjectDocumentEvent& e) override { forward(e); }
+        void audioSourceChanged(const uapmd::ProjectDocumentEvent& e) override { forward(e); }
+        void pluginGraphChanged(const uapmd::ProjectDocumentEvent& e) override { forward(e); }
+    };
+}
+
+static_assert(static_cast<int>(uapmd::ProjectDocumentEventKind::ProjectLoaded) == UAPMD_DOCUMENT_EVENT_PROJECT_LOADED);
+static_assert(static_cast<int>(uapmd::ProjectDocumentEventKind::MasterTrackChanged) == UAPMD_DOCUMENT_EVENT_MASTER_TRACK_CHANGED);
+static_assert(static_cast<int>(uapmd::ProjectDocumentEventKind::ClipAdded) == UAPMD_DOCUMENT_EVENT_CLIP_ADDED);
+static_assert(static_cast<int>(uapmd::ProjectDocumentEventKind::AudioSourceAdded) == UAPMD_DOCUMENT_EVENT_AUDIO_SOURCE_ADDED);
+static_assert(static_cast<int>(uapmd::ProjectDocumentEventKind::PluginGraphChanged) == UAPMD_DOCUMENT_EVENT_PLUGIN_GRAPH_CHANGED);
+
+struct uapmd_project_document_listener {
+    CProjectDocumentEventListener listener;
+    uapmd::ProjectDocumentEventListenerToken token{};
+};
+
+uapmd_project_document_listener_t uapmd_tl_add_project_document_event_listener(
+    uapmd_timeline_facade_t tl, void* user_data, uapmd_project_document_event_cb_t callback) {
+    if (!callback) return nullptr;
+    auto* holder = new uapmd_project_document_listener{CProjectDocumentEventListener{user_data, callback}};
+    holder->token = TF(tl)->projectDocumentEvents().addProjectDocumentEventListener(holder->listener);
+    return holder;
+}
+
+void uapmd_tl_remove_project_document_event_listener(uapmd_timeline_facade_t tl,
+                                                     uapmd_project_document_listener_t listener) {
+    if (!listener) return;
+    TF(tl)->projectDocumentEvents().removeProjectDocumentEventListener(listener->token);
+    delete listener;
+}
+
+uint64_t uapmd_tl_project_document_revision(uapmd_timeline_facade_t tl) {
+    return TF(tl)->projectDocumentEvents().currentRevision();
 }
 
 /* ── Master tempo map ─────────────────────────────────────────────────────── */
@@ -1072,4 +1243,8 @@ void uapmd_set_event_loop(
     s_c_api_event_loop = new CApiEventLoop(user_data, on_initialize, is_main_thread, enqueue_task);
     remidy::setEventLoop(s_c_api_event_loop);
     delete old;
+}
+
+void uapmd_event_loop_process_queued_tasks(void) {
+    remidy::EventLoop::processQueuedTasks();
 }

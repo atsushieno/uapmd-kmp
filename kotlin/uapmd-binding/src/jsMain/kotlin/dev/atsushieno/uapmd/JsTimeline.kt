@@ -159,6 +159,16 @@ class JsTimelineFacade internal constructor(
             ProjectResult(jsGetBool(out), jsGetPtr(out + 4).let { if (it != 0) jsMod.UTF8ToString(it) as String else null })
         }
 
+    override val hasActiveProjectIO: Boolean get() = jsMod._uapmd_tl_has_active_project_io(handle) as Boolean
+
+    override fun saveProject(filePath: String, options: ProjectSaveOptions, callback: (ProjectResult) -> Unit) =
+        jsSaveProject(handle, filePath, options, callback)
+
+    override val projectDocumentRevision: ULong get() = jsULong(jsMod._uapmd_tl_project_document_revision(handle))
+
+    override fun addProjectDocumentEventListener(listener: ProjectDocumentEventListener): AutoCloseable =
+        jsAddProjectDocumentEventListener(handle, listener)
+
     override val masterTempoMap: TempoMap
         get() = JsTempoMap(jsMod._uapmd_tl_master_tempo_map(handle) as Int)
 

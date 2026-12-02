@@ -901,7 +901,31 @@ object JniBridge {
     /** cb: invoke(success: Boolean, error: String?) */
     @JvmStatic external fun uapmdAppSaveProjectToDocument(app: Long, id: String, displayName: String, mimeType: String, cb: Any)
     /** cb: invoke(success: Boolean, error: String?) */
-    @JvmStatic external fun uapmdAppLoadProjectFromResolvedPath(app: Long, filePath: String, cb: Any)
+    @JvmStatic external fun uapmdAppLoadProjectFromResolvedPath(app: Long, filePath: String, bundleMediaOnSave: Boolean, cb: Any)
+
+    // ── uapmd 53db7413: plug-in reload, save options, project/document listeners (uapmd_jni_reload.cpp) ──
+    @JvmStatic external fun uapmdAppIsReloadingPlugins(app: Long): Boolean
+    @JvmStatic external fun uapmdEventLoopProcessQueuedTasks()
+    @JvmStatic external fun uapmdAppReloadAllPlugins(app: Long, completed: Any)
+    @JvmStatic external fun uapmdAppPluginStateRevision(app: Long): Long
+    @JvmStatic external fun uapmdAppAddProjectLoadedListener(app: Long, listener: Runnable): Long
+    @JvmStatic external fun uapmdAppRemoveProjectLoadedListener(app: Long, handle: Long)
+    @JvmStatic external fun uapmdEngineIsReloadingPlugins(engine: Long): Boolean
+    @JvmStatic external fun uapmdEnginePluginReloadBlocker(engine: Long): String
+    @JvmStatic external fun uapmdEngineUnloadedPluginState(engine: Long, instanceId: Int): ByteArray?
+    @JvmStatic external fun uapmdEngineReloadAllPlugins(engine: Long, callbacks: Any)
+    @JvmStatic external fun uapmdTlHasActiveProjectIo(tl: Long): Boolean
+    @JvmStatic external fun uapmdTlSaveProject(tl: Long, path: String, excluded: IntArray?,
+                                               emitDocumentEvent: Boolean, markHistorySaved: Boolean,
+                                               copyMediaFiles: Boolean, preserveEmptyTracks: Boolean,
+                                               hasRecoveryAudioPath: Boolean, callbacks: Any)
+    @JvmStatic external fun uapmdTlProjectDocumentRevision(tl: Long): Long
+    @JvmStatic external fun uapmdTlAddProjectDocumentEventListener(tl: Long, listener: Any): Long
+    @JvmStatic external fun uapmdTlRemoveProjectDocumentEventListener(tl: Long, handle: Long)
+    @JvmStatic external fun uapmdPluginHostRecreateInstance(host: Long, instanceId: Int, sampleRate: Int, bufferSize: Int,
+                                                            mainInputChannels: Int, mainOutputChannels: Int,
+                                                            offlineMode: Boolean, format: String, pluginId: String,
+                                                            completed: Any)
     /** cb: invoke(success: Boolean, error: String?) */
     @JvmStatic external fun uapmdAppLoadProjectFromDocument(app: Long, id: String, displayName: String, mimeType: String, cb: Any)
     @JvmStatic external fun uapmdAppNewProject(app: Long): Array<Any>?

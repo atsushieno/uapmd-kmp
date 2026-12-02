@@ -57,6 +57,13 @@ expect var applicationDataDirectory: String
  */
 expect var applicationCacheDirectory: String
 
+/**
+ * `remidy::EventLoop::processQueuedTasks()`: runs the tasks queued for the main thread now. Call
+ * it on the main thread while that thread waits for work that completes through those tasks, as
+ * uapmd-app's autosave flush does on its way to the background.
+ */
+expect fun processQueuedEventLoopTasks()
+
 /** Minimal format manager – exposes available plugin formats by name. */
 interface FormatManager : AutoCloseable {
     val formatCount: UInt

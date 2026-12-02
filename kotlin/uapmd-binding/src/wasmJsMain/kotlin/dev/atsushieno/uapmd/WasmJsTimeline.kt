@@ -255,6 +255,16 @@ class WasmJsTimelineFacade internal constructor(
         } finally { mod.free(outPtr) }
     }
 
+    override val hasActiveProjectIO: Boolean get() = wasmMod.uapmdTlHasActiveProjectIo(handle)
+
+    override fun saveProject(filePath: String, options: ProjectSaveOptions, callback: (ProjectResult) -> Unit) =
+        wasmSaveProject(handle, filePath, options, callback)
+
+    override val projectDocumentRevision: ULong get() = wasmMod.uapmdTlProjectDocumentRevision(handle).toULong()
+
+    override fun addProjectDocumentEventListener(listener: ProjectDocumentEventListener): AutoCloseable =
+        wasmAddProjectDocumentEventListener(handle, listener)
+
     override val masterTempoMap: TempoMap
         get() = WasmJsTempoMap(wasmMod.uapmdTlMasterTempoMap(handle))
 

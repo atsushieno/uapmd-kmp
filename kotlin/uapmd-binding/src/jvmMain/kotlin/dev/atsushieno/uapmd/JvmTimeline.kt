@@ -113,6 +113,47 @@ class JvmTimelineFacade internal constructor(
         return ProjectResult(r.success != 0.toByte(), r.error)
     }
 
+    override val hasActiveProjectIO: Boolean get() = lib.uapmd_tl_has_active_project_io(handle)
+
+    override fun saveProject(filePath: String, options: ProjectSaveOptions, callback: (ProjectResult) -> Unit) {
+        val mapPath = options.recoveryAudioPath
+        val pathCb = mapPath?.let {
+            object : dev.atsushieno.uapmd.jna.RecoveryAudioPathCb {
+                override fun invoke(source: String?, result: Pointer?, userData: Pointer?) {
+                    val (path, error) = mapRecoveryAudioPath(it, source ?: "")
+                    lib.uapmd_recovery_audio_path_set_result(result, path, error)
+                }
+            }
+        }
+        lateinit var done: dev.atsushieno.uapmd.jna.ProjectLoadCb
+        done = object : dev.atsushieno.uapmd.jna.ProjectLoadCb {
+            override fun invoke(success: Boolean, error: String?, userData: Pointer?) {
+                liveAppCallbacks.remove(done)
+                pathCb?.let { liveAppCallbacks.remove(it) }
+                callback(ProjectResult(success, error))
+            }
+        }
+        liveAppCallbacks.add(done)
+        pathCb?.let { liveAppCallbacks.add(it) }
+        val excluded = options.excludedTrackIndexes.toIntArray()
+        lib.uapmd_tl_save_project(handle, filePath, excluded.takeIf { it.isNotEmpty() }, excluded.size,
+            options.emitDocumentEvent, options.markHistorySaved, options.copyMediaFiles, options.preserveEmptyTracks,
+            pathCb, null, done)
+    }
+
+    override val projectDocumentRevision: ULong get() = lib.uapmd_tl_project_document_revision(handle).toULong()
+
+    override fun addProjectDocumentEventListener(listener: ProjectDocumentEventListener): AutoCloseable {
+        val cb = object : dev.atsushieno.uapmd.jna.ProjectDocumentEventCb {
+            override fun invoke(event: dev.atsushieno.uapmd.jna.UapmdProjectDocumentEvent?, userData: Pointer?) {
+                val e = event ?: return
+                dispatchProjectDocumentEvent(listener, e.kind) { e.toKotlin() }
+            }
+        }
+        val native = lib.uapmd_tl_add_project_document_event_listener(handle, null, cb)
+        return JvmNativeListener(cb) { lib.uapmd_tl_remove_project_document_event_listener(handle, native) }
+    }
+
     override val masterTempoMap: TempoMap
         get() = JvmTempoMap(lib.uapmd_tl_master_tempo_map(handle) ?: error("no master tempo map"))
 

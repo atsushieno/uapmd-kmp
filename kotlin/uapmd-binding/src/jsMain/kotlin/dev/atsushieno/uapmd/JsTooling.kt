@@ -157,6 +157,8 @@ actual var applicationDataDirectory: String
         } finally { jsMod._free(p) }
     }
 
+actual fun processQueuedEventLoopTasks() { jsMod._uapmd_event_loop_process_queued_tasks() }
+
 actual var applicationCacheDirectory: String
     get() = jsReadPathString { buf, sz -> jsMod._uapmd_application_cache_directory_get(buf, sz) as Int }
     set(value) {

@@ -24,14 +24,6 @@ import dev.atsushieno.uapmd.McpState
 import dev.atsushieno.uapmd.cmp.UapmdHost
 
 /**
- * MCP transport settings, as uapmd-app's MainWindow offers them: server mode on
- * a local port, or an outbound client to a relay.
- *
- * Server mode is offered only where the build has the embedded HTTP server —
- * wasm, iOS and Android have client mode only, which is why the choice is asked
- * of the binding rather than assumed.
- */
-/**
  * uapmd's MCP port, as `main_common.cpp` and `MainWindow.hpp` both default it —
  * a client configured for uapmd-app finds uapmd-cmp on the same port.
  */
@@ -41,19 +33,49 @@ const val DefaultMcpPort = 37373
 private const val MinMcpPort = 1024
 private const val MaxMcpPort = 65535
 
+/**
+ * uapmd-app's App Settings (`MainWindow::renderAppSettingsWindow`, which replaced MCP
+ * Settings in uapmd 53db7413): the autosave interval on Android, then the MCP transport
+ * settings - server mode on a local port, or an outbound client to a relay.
+ *
+ * Server mode is offered only where the build has the embedded HTTP server — wasm, iOS
+ * and Android have client mode only, which is why the choice is asked of the binding
+ * rather than assumed.
+ */
 @Composable
-fun McpSettingsWindow(host: UapmdHost) {
+fun AppSettingsWindow(host: UapmdHost) {
+    Column(Modifier.fillMaxWidth().padding(10.dp)) {
+        host.autosave?.let { autosave ->
+            var seconds by remember { mutableStateOf(autosave.intervalSeconds.toString()) }
+            OutlinedTextField(
+                value = seconds,
+                onValueChange = { text ->
+                    seconds = text.filter { it.isDigit() }.take(6)
+                    seconds.toIntOrNull()?.let { autosave.setIntervalSeconds(maxOf(0, it)) }
+                },
+                label = { Text("Autosave (seconds, or 0)") },
+                singleLine = true
+            )
+        }
+        if (host.mcpSupported) {
+            if (host.autosave != null)
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Text("MCP", style = MaterialTheme.typography.titleSmall)
+            McpSettings(host)
+        } else if (host.autosave == null) {
+            Text("This build has no MCP support.", color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+@Composable
+private fun McpSettings(host: UapmdHost) {
     var serverMode by remember { mutableStateOf(host.mcpHasHttpServer) }
     var port by remember { mutableStateOf(DefaultMcpPort.toString()) }
     var relayUrl by remember { mutableStateOf("ws://127.0.0.1:8765/mcp") }
     var autoReconnect by remember { mutableStateOf(true) }
 
-    Column(Modifier.fillMaxWidth().padding(10.dp)) {
-        if (!host.mcpSupported) {
-            Text("This build has no MCP support.", color = MaterialTheme.colorScheme.error)
-            return@Column
-        }
-
+    Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RadioButton(
                 selected = serverMode,

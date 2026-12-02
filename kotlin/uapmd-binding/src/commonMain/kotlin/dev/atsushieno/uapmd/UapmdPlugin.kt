@@ -122,6 +122,24 @@ interface PluginHost : AutoCloseable {
         callback: (instanceId: Int, error: String?) -> Unit
     )
     fun deleteInstance(instanceId: Int)
+    /**
+     * `AudioPluginHostingAPI::recreatePluginInstance`: binds a fresh plug-in to a vacant ID
+     * this host issued before (after [deleteInstance]); an occupied ID is rejected. Call it on
+     * the control thread. On success [getInstance] returns the new plug-in; a failure leaves
+     * the ID vacant. The caller restores state, routing and processing mode. [completed]
+     * receives null on success or the error. Pass -1 channels for none, as [createInstance].
+     */
+    fun recreateInstance(
+        instanceId: Int,
+        sampleRate: UInt,
+        bufferSize: UInt,
+        mainInputChannels: Int,
+        mainOutputChannels: Int,
+        offlineMode: Boolean,
+        format: String,
+        pluginId: String,
+        completed: (error: String?) -> Unit
+    )
     fun getInstance(instanceId: Int): PluginInstance?
     fun getInstanceIds(): List<Int>
 }

@@ -394,6 +394,17 @@ class WasmJsPluginHost internal constructor(
     override fun deleteInstance(instanceId: Int) =
         wasmMod.uapmdPluginHostDeleteInstance(handle, instanceId)
 
+    override fun recreateInstance(
+        instanceId: Int, sampleRate: UInt, bufferSize: UInt,
+        mainInputChannels: Int, mainOutputChannels: Int, offlineMode: Boolean,
+        format: String, pluginId: String, completed: (error: String?) -> Unit
+    ) {
+        withCStringKt(format) { f -> withCStringKt(pluginId) { p ->
+            wasmMod.uapmdPluginHostRecreateInstance(handle, instanceId, sampleRate.toInt(), bufferSize.toInt(),
+                mainInputChannels, mainOutputChannels, offlineMode, f, p, 0, wasmErrorOncePtr(completed))
+        } }
+    }
+
     override fun getInstance(instanceId: Int): PluginInstance? {
         val inst = wasmMod.uapmdPluginHostGetInstance(handle, instanceId)
         return if (inst == 0) null else WasmJsPluginInstance(inst)

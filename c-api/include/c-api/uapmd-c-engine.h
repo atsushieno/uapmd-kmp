@@ -112,6 +112,30 @@ UAPMD_C_EXPORT bool uapmd_engine_track_frozen_audio_summary(uapmd_sequencer_engi
                                                             int32_t track_index,
                                                             uapmd_frozen_audio_summary_t* out_summary);
 UAPMD_C_EXPORT uapmd_plugin_instance_t uapmd_engine_get_plugin_instance(uapmd_sequencer_engine_t engine, int32_t instance_id);
+
+/* ── Plug-in reload ─────────────────────────────────────────────────────────
+ * SequencerEngine's low-level reload. Applications normally use AppModel's
+ * uapmd_app_reload_all_plugins(), which stops the device and plug-in processing first and
+ * re-registers MIDI devices afterwards. */
+UAPMD_C_EXPORT bool uapmd_engine_is_reloading_plugins(uapmd_sequencer_engine_t engine);
+/* SequencerEngine::pluginReloadBlocker(): why a reload cannot start now, or an empty string.
+ * Returns the required size (including the NUL) when buf is NULL, otherwise the length written. */
+UAPMD_C_EXPORT size_t uapmd_engine_plugin_reload_blocker(uapmd_sequencer_engine_t engine, char* buf, size_t buf_size);
+/* SequencerEngine::unloadedPluginState(): during a reload, the captured state of an instance
+ * that is not recreated yet. has_ is false when there is none; the getter returns the required
+ * size when buf is NULL, otherwise the bytes written. */
+UAPMD_C_EXPORT bool   uapmd_engine_has_unloaded_plugin_state(uapmd_sequencer_engine_t engine, int32_t instance_id);
+UAPMD_C_EXPORT size_t uapmd_engine_unloaded_plugin_state(uapmd_sequencer_engine_t engine, int32_t instance_id,
+                                                         uint8_t* buf, size_t buf_size);
+/* SequencerEngine::reloadAllPlugins(): run on the control thread with the device and plug-in
+ * processing stopped. before_release runs for each instance just before it is released;
+ * completed runs once at the end with NULL on success or the error (valid only during the
+ * call). user_data must stay valid until completed has run. */
+typedef void (*uapmd_engine_plugin_release_cb_t)(int32_t instance_id, void* user_data);
+typedef void (*uapmd_engine_plugin_reload_cb_t)(const char* error, void* user_data);
+UAPMD_C_EXPORT void uapmd_engine_reload_all_plugins(uapmd_sequencer_engine_t engine, void* user_data,
+                                                    uapmd_engine_plugin_release_cb_t before_release,
+                                                    uapmd_engine_plugin_reload_cb_t completed);
 /* SequencerEngine::notifyPluginEditorVisibilityChanged(). A host that shows or hides a plug-in
  * editor itself (rather than through uapmd_app_show_plugin_ui()/uapmd_app_hide_plugin_ui(),
  * which notify on its behalf) must call this: send visible = true before the editor is shown
@@ -367,6 +391,84 @@ UAPMD_C_EXPORT void uapmd_tl_load_project_async(uapmd_timeline_facade_t tl, cons
  * caller's decision, not this one -- check uapmd_engine_is_project_dirty()
  * first if that matters. */
 UAPMD_C_EXPORT uapmd_project_result_t uapmd_tl_new_project(uapmd_timeline_facade_t tl);
+
+/* TimelineFacade::hasActiveProjectIO(): a project save or load is in progress. */
+UAPMD_C_EXPORT bool uapmd_tl_has_active_project_io(uapmd_timeline_facade_t tl);
+
+/* TimelineFacade::saveProject() with ProjectSaveOptions, flattened.
+ *
+ * recovery_audio_path (ProjectSaveOptions::recovery_audio_path), when not NULL, maps each audio
+ * source to the file the saved project refers to instead (a recovery snapshot's own copy). It is
+ * called on the calling thread during this call, and answers through
+ * uapmd_recovery_audio_path_set_result() on the given `result` before it returns: a path, or an
+ * error that fails the save. Not answering keeps the source path.
+ *
+ * `callback` reports the outcome (error valid only during the call), possibly before this
+ * returns and possibly on another thread. user_data serves both callbacks and must stay valid
+ * until `callback` has run. */
+typedef struct uapmd_recovery_audio_path_result* uapmd_recovery_audio_path_result_t;
+typedef void (*uapmd_recovery_audio_path_cb_t)(const char* source, uapmd_recovery_audio_path_result_t result,
+                                               void* user_data);
+UAPMD_C_EXPORT void uapmd_recovery_audio_path_set_result(uapmd_recovery_audio_path_result_t result,
+                                                         const char* path, const char* error);
+UAPMD_C_EXPORT void uapmd_tl_save_project(uapmd_timeline_facade_t tl, const char* file_path,
+                                          const int32_t* excluded_track_indexes, uint32_t excluded_track_count,
+                                          bool emit_document_event, bool mark_history_saved,
+                                          bool copy_media_files, bool preserve_empty_tracks,
+                                          uapmd_recovery_audio_path_cb_t recovery_audio_path,
+                                          void* user_data, uapmd_project_load_cb_t callback);
+
+/* ── Project document events (ProjectDocumentEventSource) ───────────────────── */
+
+typedef enum uapmd_project_document_event_kind {
+    UAPMD_DOCUMENT_EVENT_PROJECT_LOADED       = 0,
+    UAPMD_DOCUMENT_EVENT_PROJECT_CLOSING      = 1,
+    UAPMD_DOCUMENT_EVENT_PROJECT_SAVED        = 2,
+    UAPMD_DOCUMENT_EVENT_MASTER_TRACK_CHANGED = 3,
+    UAPMD_DOCUMENT_EVENT_TRACK_ADDED          = 4,
+    UAPMD_DOCUMENT_EVENT_TRACK_REMOVED        = 5,
+    UAPMD_DOCUMENT_EVENT_TRACK_CHANGED        = 6,
+    UAPMD_DOCUMENT_EVENT_CLIP_ADDED           = 7,
+    UAPMD_DOCUMENT_EVENT_CLIP_REMOVED         = 8,
+    UAPMD_DOCUMENT_EVENT_CLIP_CHANGED         = 9,
+    UAPMD_DOCUMENT_EVENT_AUDIO_SOURCE_ADDED   = 10,
+    UAPMD_DOCUMENT_EVENT_AUDIO_SOURCE_REMOVED = 11,
+    UAPMD_DOCUMENT_EVENT_AUDIO_SOURCE_CHANGED = 12,
+    UAPMD_DOCUMENT_EVENT_PLUGIN_GRAPH_CHANGED = 13,
+    /* ProjectDocumentEventListener::transactionBegan()/transactionEnded(): bracket each
+     * delivered batch. Only `kind` is meaningful for these two. */
+    UAPMD_DOCUMENT_EVENT_TRANSACTION_BEGAN    = 100,
+    UAPMD_DOCUMENT_EVENT_TRANSACTION_ENDED    = 101
+} uapmd_project_document_event_kind_t;
+
+/* uapmd::ProjectDocumentEvent without its details map. Strings are NULL when absent and valid
+ * only during the callback. */
+typedef struct uapmd_project_document_event {
+    int32_t kind; /* uapmd_project_document_event_kind_t */
+    const char* type;
+    uint64_t revision;
+    uint64_t previous_revision;
+    bool full_resync_recommended;
+    const char* project_id;
+    const char* track_id;
+    const char* clip_id;
+    const char* audio_source_id;
+    bool has_track_index;
+    int32_t track_index;
+    bool has_clip_numeric_id;
+    int32_t clip_numeric_id;
+} uapmd_project_document_event_t;
+
+typedef struct uapmd_project_document_listener* uapmd_project_document_listener_t;
+typedef void (*uapmd_project_document_event_cb_t)(const uapmd_project_document_event_t* event, void* user_data);
+/* ProjectDocumentEventSource::addProjectDocumentEventListener(). Events arrive on whichever
+ * thread emits them (normally the model thread). Remove the listener before user_data goes away. */
+UAPMD_C_EXPORT uapmd_project_document_listener_t uapmd_tl_add_project_document_event_listener(
+    uapmd_timeline_facade_t tl, void* user_data, uapmd_project_document_event_cb_t callback);
+UAPMD_C_EXPORT void uapmd_tl_remove_project_document_event_listener(uapmd_timeline_facade_t tl,
+                                                                    uapmd_project_document_listener_t listener);
+/* ProjectDocumentEventSource::currentRevision(). */
+UAPMD_C_EXPORT uint64_t uapmd_tl_project_document_revision(uapmd_timeline_facade_t tl);
 
 /* ─── Master tempo map ───────────────────────────────────────────────────────
  *
@@ -636,6 +738,11 @@ UAPMD_C_EXPORT void uapmd_set_event_loop(
     uapmd_event_loop_initialize_fn_t on_initialize,   /* nullable */
     uapmd_event_loop_is_main_thread_fn_t is_main_thread,
     uapmd_event_loop_enqueue_fn_t enqueue_task);
+
+/* remidy::EventLoop::processQueuedTasks(): runs the tasks queued for the main thread now. Call it
+ * on the main thread while that thread waits for work that completes through those tasks, as
+ * uapmd-app's autosave flush does on its way to the background. */
+UAPMD_C_EXPORT void uapmd_event_loop_process_queued_tasks(void);
 
 #ifdef __cplusplus
 }

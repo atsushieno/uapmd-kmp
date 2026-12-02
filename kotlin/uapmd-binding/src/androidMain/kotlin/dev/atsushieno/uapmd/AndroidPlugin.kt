@@ -272,6 +272,13 @@ class AndroidPluginHost internal constructor(
     override fun deleteInstance(instanceId: Int) =
         JniBridge.uapmdPluginHostDeleteInstance(handle, instanceId)
 
+    override fun recreateInstance(
+        instanceId: Int, sampleRate: UInt, bufferSize: UInt,
+        mainInputChannels: Int, mainOutputChannels: Int, offlineMode: Boolean,
+        format: String, pluginId: String, completed: (error: String?) -> Unit
+    ) = JniBridge.uapmdPluginHostRecreateInstance(handle, instanceId, sampleRate.toInt(), bufferSize.toInt(),
+        mainInputChannels, mainOutputChannels, offlineMode, format, pluginId, AppErrorCallback(completed))
+
     override fun getInstance(instanceId: Int): PluginInstance? {
         val h = JniBridge.uapmdPluginHostGetInstance(handle, instanceId)
         return if (h == 0L) null else AndroidPluginInstance(h)

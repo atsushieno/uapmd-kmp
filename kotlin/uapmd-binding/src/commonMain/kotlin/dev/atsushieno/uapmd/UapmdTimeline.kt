@@ -97,6 +97,25 @@ interface TimelineFacade {
      */
     fun newProject(): ProjectResult
 
+    /** `TimelineFacade::hasActiveProjectIO()`: a project save or load is in progress. */
+    val hasActiveProjectIO: Boolean
+
+    /**
+     * `TimelineFacade::saveProject()` with [options]. [callback] reports the outcome, possibly
+     * before this returns and possibly on another thread. [ProjectSaveOptions.recoveryAudioPath]
+     * runs on the calling thread, during this call.
+     */
+    fun saveProject(filePath: String, options: ProjectSaveOptions = ProjectSaveOptions(),
+                    callback: (ProjectResult) -> Unit)
+
+    /** `ProjectDocumentEventSource::currentRevision()`. */
+    val projectDocumentRevision: ULong
+    /**
+     * `ProjectDocumentEventSource::addProjectDocumentEventListener()`. Events arrive on whichever
+     * thread emits them (normally the model thread). Close the result to remove the listener.
+     */
+    fun addProjectDocumentEventListener(listener: ProjectDocumentEventListener): AutoCloseable
+
     /**
      * The project's seconds-to-beats curve, owned by the master track. This is
      * the one the engine schedules playback against, so a display converting
@@ -243,3 +262,121 @@ data class EffectiveSignature(
     val numerator: Int,
     val denominator: Int
 )
+
+/**
+ * `TimelineFacade::ProjectSaveOptions`.
+ *
+ * [recoveryAudioPath] (`recovery_audio_path`) maps each audio source path to the file the saved
+ * project refers to instead, such as a recovery snapshot's own copy. Throwing fails the save
+ * with the exception's message.
+ */
+data class ProjectSaveOptions(
+    val excludedTrackIndexes: List<Int> = emptyList(),
+    /** Internal snapshots must not look like a user save to document observers. */
+    val emitDocumentEvent: Boolean = true,
+    val markHistorySaved: Boolean = true,
+    /** Recovery snapshots must survive removal of temporary/imported media. */
+    val copyMediaFiles: Boolean = false,
+    val preserveEmptyTracks: Boolean = false,
+    val recoveryAudioPath: ((source: String) -> String)? = null
+)
+
+/** `uapmd::ProjectDocumentEventKind`. */
+enum class ProjectDocumentEventKind(val nativeValue: Int) {
+    ProjectLoaded(0), ProjectClosing(1), ProjectSaved(2),
+    MasterTrackChanged(3),
+    TrackAdded(4), TrackRemoved(5), TrackChanged(6),
+    ClipAdded(7), ClipRemoved(8), ClipChanged(9),
+    AudioSourceAdded(10), AudioSourceRemoved(11), AudioSourceChanged(12),
+    PluginGraphChanged(13);
+
+    companion object {
+        fun fromNative(v: Int): ProjectDocumentEventKind? = entries.firstOrNull { it.nativeValue == v }
+        internal const val TRANSACTION_BEGAN = 100
+        internal const val TRANSACTION_ENDED = 101
+    }
+}
+
+/** `uapmd::ProjectDocumentEvent`, without its details map. */
+data class ProjectDocumentEvent(
+    val kind: ProjectDocumentEventKind,
+    val type: String,
+    val revision: ULong,
+    val previousRevision: ULong,
+    val fullResyncRecommended: Boolean,
+    val projectId: String?,
+    val trackId: String?,
+    val clipId: String?,
+    val audioSourceId: String?,
+    val trackIndex: Int?,
+    val clipNumericId: Int?
+)
+
+/** `uapmd::ProjectDocumentEventListener`. Every method defaults to doing nothing. */
+interface ProjectDocumentEventListener {
+    /** Brackets each delivered batch; an event outside a transaction is a batch of one. */
+    fun transactionBegan() {}
+    fun transactionEnded() {}
+
+    fun projectLoaded(event: ProjectDocumentEvent) {}
+    fun projectClosing(event: ProjectDocumentEvent) {}
+    fun projectSaved(event: ProjectDocumentEvent) {}
+
+    fun masterTrackChanged(event: ProjectDocumentEvent) {}
+
+    fun trackAdded(event: ProjectDocumentEvent) {}
+    fun trackRemoved(event: ProjectDocumentEvent) {}
+    fun trackChanged(event: ProjectDocumentEvent) {}
+
+    fun clipAdded(event: ProjectDocumentEvent) {}
+    fun clipRemoved(event: ProjectDocumentEvent) {}
+    fun clipChanged(event: ProjectDocumentEvent) {}
+
+    fun audioSourceAdded(event: ProjectDocumentEvent) {}
+    fun audioSourceRemoved(event: ProjectDocumentEvent) {}
+    fun audioSourceChanged(event: ProjectDocumentEvent) {}
+
+    fun pluginGraphChanged(event: ProjectDocumentEvent) {}
+}
+
+/**
+ * Routes one event from the C callback to [listener], as `ProjectDocumentEventDispatcher` does.
+ * [event] is null for the transaction markers, which carry only [kind].
+ */
+internal fun dispatchProjectDocumentEvent(
+    listener: ProjectDocumentEventListener, kind: Int, event: () -> ProjectDocumentEvent
+) {
+    when (kind) {
+        ProjectDocumentEventKind.TRANSACTION_BEGAN -> listener.transactionBegan()
+        ProjectDocumentEventKind.TRANSACTION_ENDED -> listener.transactionEnded()
+        else -> {
+            val e = event()
+            when (e.kind) {
+                ProjectDocumentEventKind.ProjectLoaded -> listener.projectLoaded(e)
+                ProjectDocumentEventKind.ProjectClosing -> listener.projectClosing(e)
+                ProjectDocumentEventKind.ProjectSaved -> listener.projectSaved(e)
+                ProjectDocumentEventKind.MasterTrackChanged -> listener.masterTrackChanged(e)
+                ProjectDocumentEventKind.TrackAdded -> listener.trackAdded(e)
+                ProjectDocumentEventKind.TrackRemoved -> listener.trackRemoved(e)
+                ProjectDocumentEventKind.TrackChanged -> listener.trackChanged(e)
+                ProjectDocumentEventKind.ClipAdded -> listener.clipAdded(e)
+                ProjectDocumentEventKind.ClipRemoved -> listener.clipRemoved(e)
+                ProjectDocumentEventKind.ClipChanged -> listener.clipChanged(e)
+                ProjectDocumentEventKind.AudioSourceAdded -> listener.audioSourceAdded(e)
+                ProjectDocumentEventKind.AudioSourceRemoved -> listener.audioSourceRemoved(e)
+                ProjectDocumentEventKind.AudioSourceChanged -> listener.audioSourceChanged(e)
+                ProjectDocumentEventKind.PluginGraphChanged -> listener.pluginGraphChanged(e)
+            }
+        }
+    }
+}
+
+/** Runs [recoveryAudioPath] for the C callback: the mapped path, or the error that fails the save. */
+internal fun mapRecoveryAudioPath(
+    recoveryAudioPath: (String) -> String, source: String
+): Pair<String?, String?> =
+    try {
+        recoveryAudioPath(source) to null
+    } catch (e: Throwable) {
+        null to (e.message ?: e.toString())
+    }

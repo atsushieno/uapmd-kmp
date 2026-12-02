@@ -28,3 +28,46 @@ internal fun UapmdTimelinePosition.toKotlin(): TimelinePosition =
     TimelinePosition(samples, legacy_beats)
 
 internal fun StateContextType.toJvmInt(): Int = nativeValue
+
+/** A one-shot error-only completion, kept reachable until the native side calls it. */
+internal fun errorOnceCb(callback: (String?) -> Unit): dev.atsushieno.uapmd.jna.ErrorOnlyCb {
+    lateinit var cb: dev.atsushieno.uapmd.jna.ErrorOnlyCb
+    cb = object : dev.atsushieno.uapmd.jna.ErrorOnlyCb {
+        override fun invoke(error: String?, userData: com.sun.jna.Pointer?) {
+            liveAppCallbacks.remove(cb)
+            callback(error)
+        }
+    }
+    liveAppCallbacks.add(cb)
+    return cb
+}
+
+internal fun dev.atsushieno.uapmd.jna.UapmdProjectDocumentEvent.toKotlin(): ProjectDocumentEvent =
+    ProjectDocumentEvent(
+        kind = ProjectDocumentEventKind.fromNative(kind) ?: error("unknown project document event kind $kind"),
+        type = type ?: "",
+        revision = revision.toULong(),
+        previousRevision = previous_revision.toULong(),
+        fullResyncRecommended = full_resync_recommended != 0.toByte(),
+        projectId = project_id,
+        trackId = track_id,
+        clipId = clip_id,
+        audioSourceId = audio_source_id,
+        trackIndex = if (has_track_index != 0.toByte()) track_index else null,
+        clipNumericId = if (has_clip_numeric_id != 0.toByte()) clip_numeric_id else null
+    )
+
+/** Keeps a native listener and its JNA callback alive until closed. */
+internal class JvmNativeListener(
+    private val callback: Any,
+    private val remove: () -> Unit
+) : AutoCloseable {
+    private var closed = false
+    init { liveAppCallbacks.add(callback) }
+    override fun close() {
+        if (closed) return
+        closed = true
+        remove()
+        liveAppCallbacks.remove(callback)
+    }
+}

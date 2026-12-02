@@ -161,6 +161,8 @@ actual var applicationDataDirectory: String
     get() = readJvmString { buf, size -> lib.uapmd_application_data_directory_get(buf, size) }
     set(value) { lib.uapmd_application_data_directory_set(value) }
 
+actual fun processQueuedEventLoopTasks() = lib.uapmd_event_loop_process_queued_tasks()
+
 actual var applicationCacheDirectory: String
     get() = readJvmString { buf, size -> lib.uapmd_application_cache_directory_get(buf, size) }
     set(value) { lib.uapmd_application_cache_directory_set(value) }

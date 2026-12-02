@@ -53,6 +53,48 @@ external interface UapmdCApiModule : JsAny {
     fun uapmdPluginHostGetInstance(handle: Int, instanceId: Int): Int
     @JsName("_uapmd_plugin_host_delete_instance")
     fun uapmdPluginHostDeleteInstance(handle: Int, instanceId: Int)
+    @JsName("_uapmd_plugin_host_recreate_instance")
+    fun uapmdPluginHostRecreateInstance(handle: Int, instanceId: Int, sampleRate: Int, bufferSize: Int,
+                                        mainInputChannels: Int, mainOutputChannels: Int, offlineMode: Boolean,
+                                        format: Int, pluginId: Int, userData: Int, completed: Int)
+    // ── uapmd 53db7413: plug-in reload, save options, project/document listeners ──
+    @JsName("_uapmd_event_loop_process_queued_tasks")
+    fun uapmdEventLoopProcessQueuedTasks()
+    @JsName("_uapmd_app_is_reloading_plugins")
+    fun uapmdAppIsReloadingPlugins(app: Int): Boolean
+    @JsName("_uapmd_app_reload_all_plugins")
+    fun uapmdAppReloadAllPlugins(app: Int, userData: Int, completed: Int)
+    @JsName("_uapmd_app_plugin_state_revision")
+    fun uapmdAppPluginStateRevision(app: Int): Long
+    @JsName("_uapmd_app_add_project_loaded_listener")
+    fun uapmdAppAddProjectLoadedListener(app: Int, userData: Int, callback: Int): Int
+    @JsName("_uapmd_app_remove_project_loaded_listener")
+    fun uapmdAppRemoveProjectLoadedListener(app: Int, listener: Int)
+    @JsName("_uapmd_engine_is_reloading_plugins")
+    fun uapmdEngineIsReloadingPlugins(engine: Int): Boolean
+    @JsName("_uapmd_engine_plugin_reload_blocker")
+    fun uapmdEnginePluginReloadBlocker(engine: Int, buf: Int, bufSize: Int): Int
+    @JsName("_uapmd_engine_has_unloaded_plugin_state")
+    fun uapmdEngineHasUnloadedPluginState(engine: Int, instanceId: Int): Boolean
+    @JsName("_uapmd_engine_unloaded_plugin_state")
+    fun uapmdEngineUnloadedPluginState(engine: Int, instanceId: Int, buf: Int, bufSize: Int): Int
+    @JsName("_uapmd_engine_reload_all_plugins")
+    fun uapmdEngineReloadAllPlugins(engine: Int, userData: Int, beforeRelease: Int, completed: Int)
+    @JsName("_uapmd_tl_has_active_project_io")
+    fun uapmdTlHasActiveProjectIo(tl: Int): Boolean
+    @JsName("_uapmd_recovery_audio_path_set_result")
+    fun uapmdRecoveryAudioPathSetResult(result: Int, path: Int, error: Int)
+    @JsName("_uapmd_tl_save_project")
+    fun uapmdTlSaveProject(tl: Int, filePath: Int, excluded: Int, excludedCount: Int,
+                           emitDocumentEvent: Boolean, markHistorySaved: Boolean,
+                           copyMediaFiles: Boolean, preserveEmptyTracks: Boolean,
+                           recoveryAudioPath: Int, userData: Int, callback: Int)
+    @JsName("_uapmd_tl_add_project_document_event_listener")
+    fun uapmdTlAddProjectDocumentEventListener(tl: Int, userData: Int, callback: Int): Int
+    @JsName("_uapmd_tl_remove_project_document_event_listener")
+    fun uapmdTlRemoveProjectDocumentEventListener(tl: Int, listener: Int)
+    @JsName("_uapmd_tl_project_document_revision")
+    fun uapmdTlProjectDocumentRevision(tl: Int): Long
     @JsName("_uapmd_plugin_host_perform_scanning")
     fun uapmdPluginHostPerformScanning(handle: Int, rescan: Boolean)
     @JsName("_uapmd_plugin_host_reload_catalog_from_cache")
@@ -81,7 +123,7 @@ external interface UapmdCApiModule : JsAny {
     @JsName("_uapmd_app_save_project_to_document")
     fun uapmdAppSaveProjectToDocument(app: Int, handle: Int, userData: Int, callback: Int)
     @JsName("_uapmd_app_load_project_from_resolved_path")
-    fun uapmdAppLoadProjectFromResolvedPath(app: Int, filePath: Int, userData: Int, callback: Int)
+    fun uapmdAppLoadProjectFromResolvedPath(app: Int, filePath: Int, bundleMediaOnSave: Boolean, userData: Int, callback: Int)
     @JsName("_uapmd_app_load_project_from_document")
     fun uapmdAppLoadProjectFromDocument(app: Int, handle: Int, userData: Int, callback: Int)
     @JsName("_uapmd_document_provider_tick")
