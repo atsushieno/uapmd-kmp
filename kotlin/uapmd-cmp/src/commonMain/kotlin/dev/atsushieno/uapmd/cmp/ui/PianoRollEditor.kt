@@ -2,14 +2,15 @@ package dev.atsushieno.uapmd.cmp.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.scrollableArea
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,9 +27,13 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,10 +42,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.semantics.horizontalScrollAxisRange
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -53,7 +64,6 @@ import dev.atsushieno.uapmd.PianoRollNote
 import dev.atsushieno.uapmd.cmp.UapmdHost
 import kotlin.math.log2
 import kotlin.math.pow
-import kotlin.math.roundToInt
 
 
 
@@ -129,7 +139,6 @@ fun PianoRollEditor(
     // where "137 px/s" is not. Pixels per second is derived from the viewport,
     // so the same setting means the same span on any window size.
     var visibleBeats by remember { mutableStateOf(16f) }
-    var lastPixelsPerSecond by remember { mutableStateOf(0f) }
     var rowHeightDp by remember { mutableStateOf(11f) }
     var snapIndex by remember { mutableStateOf(DefaultSnapIndex) }
     var snapMenu by remember { mutableStateOf(false) }
@@ -146,7 +155,8 @@ fun PianoRollEditor(
     var dragOriginEnd by remember { mutableStateOf(0.0) }
     var dragOriginNote by remember { mutableStateOf(0) }
 
-    val hScroll = rememberScrollState()
+    var viewportWidth by remember { mutableIntStateOf(0) }
+    var horizontalStart by remember { mutableDoubleStateOf(0.0) }
     val vScroll = rememberScrollState()
 
     val density = LocalDensity.current.density
@@ -155,25 +165,14 @@ fun PianoRollEditor(
     val model = host.model
 
     // The clip's own tempo decides how wide a beat is. The viewport width is 0
-    // until the grid has been laid out once, so fall back to the whole window
-    // for that first frame rather than dividing by zero.
+    // until the grid has been laid out once, so use a provisional width.
     val clipTempo = remember(trackIndex, clipId, host.projectRevision) {
         host.clipTempo(trackIndex, clipId)
     }
-    val gridWidthPx = hScroll.viewportSize.takeIf { it > 0 }?.toFloat()
-        ?: (240f * density)
+    val gridWidthPx = viewportWidth.takeIf { it > 0 }?.toFloat() ?: (240f * density)
     val pixelsPerSecond =
         (gridWidthPx * clipTempo.toFloat() / (60f * visibleBeats.coerceAtLeast(0.01f)))
             .coerceAtLeast(1f)
-
-    // Changing the zoom must leave the same music under the pointer, so the
-    // scroll offset is rescaled by however much the scale just moved.
-    LaunchedEffect(pixelsPerSecond) {
-        val previous = lastPixelsPerSecond
-        lastPixelsPerSecond = pixelsPerSecond
-        if (previous > 0f && previous != pixelsPerSecond && hScroll.value > 0)
-            hScroll.scrollTo((hScroll.value * pixelsPerSecond / previous).roundToInt())
-    }
 
     // The session is the editing model; the snapshot is how a clip becomes one.
     // Reloading only when the session does not already match the clip is what
@@ -223,6 +222,25 @@ fun PianoRollEditor(
         (maxOf(last, clipSeconds) + 4.0 * 60.0 / bpm).coerceAtLeast(2.0)
     }
 
+    // Keep the left edge at the same musical time as the zoom changes. The
+    // scroll range is independent of the canvas size, which Compose must be able to measure.
+    val maxStart = (contentSeconds - gridWidthPx.toDouble() / pixelsPerSecond).coerceAtLeast(0.0)
+    val currentMaxStart by rememberUpdatedState(maxStart)
+    fun startSeconds() = horizontalStart.coerceAtMost(currentMaxStart)
+    fun secondsAt(x: Float) = startSeconds() + x.toDouble() / pixelsPerSecond
+    val maxScrollPx = (maxStart * pixelsPerSecond).toFloat()
+    val scrollPx = { (startSeconds() * pixelsPerSecond).toFloat() }
+    fun hitNote(offset: Offset) = noteAtPoint(notes, offset, startSeconds(), pixelsPerSecond, noteHeight, highest)
+    val hScroll = rememberScrollableState { pixels ->
+        val start = startSeconds()
+        val next = (start + pixels.toDouble() / pixelsPerSecond).coerceIn(0.0, maxStart)
+        horizontalStart = next
+        ((next - start) * pixelsPerSecond).toFloat()
+    }
+    SideEffect {
+        if (viewportWidth > 0 && horizontalStart > maxStart) horizontalStart = maxStart
+    }
+
     fun snap(seconds: Double): Double =
         if (snapSeconds > 0.0) kotlin.math.round(seconds / snapSeconds) * snapSeconds else seconds
 
@@ -268,14 +286,14 @@ fun PianoRollEditor(
     // to the *top* note instead opens a whole song on its highest outlier, with the
     // bulk of the music below the viewport.
     var scrolledToContent by remember(clipId) { mutableStateOf(false) }
-    LaunchedEffect(notes, clipId, noteHeight, session) {
-        if (!scrolledToContent && notes.isNotEmpty()) {
+    LaunchedEffect(notes, clipId, noteHeight, session, viewportWidth > 0) {
+        if (!scrolledToContent && notes.isNotEmpty() && viewportWidth > 0) {
             val s = session
             val mid = if (s != null && s.maxNote >= s.minNote) (s.minNote + s.maxNote) * 0.5f else 60f
             val midRow = (NoteCount - 1) - mid
             vScroll.scrollTo(((midRow - 8f).coerceAtLeast(0f) * noteHeight).toInt())
             if (initialScrollSeconds > 0f)
-                hScroll.scrollTo((initialScrollSeconds * pixelsPerSecond).toInt())
+                horizontalStart = initialScrollSeconds.toDouble().coerceAtMost(currentMaxStart)
             scrolledToContent = true
         }
     }
@@ -360,13 +378,8 @@ fun PianoRollEditor(
         )
         status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
 
-        // The grid is a scrollable viewport over content sized to the whole clip and
-        // all 128 notes, rather than a screen-sized canvas drawn at an offset. That
-        // is what gives the wheel, the trackpad and a scrollbar something to move,
-        // and it leaves pointer coordinates in content space so hit testing needs no
-        // scroll arithmetic at all.
-        val contentWidth = with(LocalDensity.current) {
-            ((contentSeconds * pixelsPerSecond).toFloat().coerceAtLeast(1f)).toDp()
+        val canvasWidth = with(LocalDensity.current) {
+            (contentSeconds * pixelsPerSecond).coerceIn(1.0, gridWidthPx.toDouble()).toFloat().toDp()
         }
         val contentHeight = with(LocalDensity.current) { (NoteCount * noteHeight).toDp() }
 
@@ -383,8 +396,17 @@ fun PianoRollEditor(
                 onKeyDown = { previewNote = it; previewOn(it) },
                 onKeyUp = { previewOff(it); previewNote = null }
             )
-            Box(Modifier.weight(1f).fillMaxHeight().horizontalScroll(hScroll).verticalScroll(vScroll)) {
-                Box(Modifier.size(contentWidth, contentHeight)
+            Box(
+                Modifier.weight(1f).fillMaxHeight()
+                    .onSizeChanged { viewportWidth = it.width }
+                    .scrollableArea(
+                        hScroll, Orientation.Horizontal,
+                        reverseScrolling = LocalLayoutDirection.current == LayoutDirection.Rtl
+                    )
+                    .semantics { horizontalScrollAxisRange = ScrollAxisRange(scrollPx, { maxScrollPx }) }
+                    .verticalScroll(vScroll)
+            ) {
+                Box(Modifier.width(canvasWidth).height(contentHeight)
                     // Press selects, with uapmd-app's modifier rules: plain click
                     // replaces unless the note is already selected (so a multi-note
                     // drag does not collapse to one), ctrl/cmd toggles, shift extends.
@@ -396,8 +418,7 @@ fun PianoRollEditor(
                                 if (event.buttons.isSecondaryPressed) continue
                                 val position = event.changes.firstOrNull()?.position ?: continue
                                 val s = session ?: continue
-                                val hit = noteAtPoint(notes, position, pixelsPerSecond, noteHeight, highest)
-                                    ?: continue
+                                val hit = hitNote(position) ?: continue
                                 val toggle = event.keyboardModifiers.isCtrlPressed ||
                                     event.keyboardModifiers.isMetaPressed
                                 val extend = event.keyboardModifiers.isShiftPressed
@@ -413,7 +434,7 @@ fun PianoRollEditor(
                         detectDragGestures(
                             onDragStart = { offset ->
                                 val s = session
-                                val hit = noteAtPoint(notes, offset, pixelsPerSecond, noteHeight, highest)
+                                val hit = hitNote(offset)
                                 if (s == null || hit == null) {
                                     dragMode = DragMode.None
                                     dragIndex = -1
@@ -428,7 +449,7 @@ fun PianoRollEditor(
                                 // a middle you can grab to move it (:1045).
                                 val width = (hit.note.durationSeconds * pixelsPerSecond).toFloat().coerceAtLeast(2f)
                                 val edge = minOf(ResizeEdgePx, width * 0.3f)
-                                val x0 = (hit.note.startSeconds * pixelsPerSecond).toFloat()
+                                val x0 = ((hit.note.startSeconds - startSeconds()) * pixelsPerSecond).toFloat()
                                 // A multi-note selection always moves: resizing one
                                 // edge of many notes at once is not a gesture.
                                 dragMode = when {
@@ -468,25 +489,22 @@ fun PianoRollEditor(
                             // Only consumed when it is a note edit, so a drag that
                             // grabbed nothing still reaches the scroll containers.
                             change.consume()
-                            val dx = (change.position.x - (dragOriginStart * pixelsPerSecond).toFloat())
+                            val time = snap(secondsAt(change.position.x))
                             when (dragMode) {
                                 DragMode.Move -> {
-                                    val rawStart = change.position.x / pixelsPerSecond
-                                    val timeDelta = snap(rawStart.toDouble()) - dragOriginStart
+                                    val timeDelta = time - dragOriginStart
                                     val pitch = (highest - (change.position.y / noteHeight).toInt())
                                         .coerceIn(0, 127)
                                     s.moveSelection(timeDelta, pitch - dragOriginNote)
                                 }
                                 DragMode.ResizeRight -> {
-                                    val newEnd = snap((change.position.x / pixelsPerSecond).toDouble())
                                     s.resizeNote(
                                         dragIndex, dragOriginStart,
-                                        maxOf(MinNoteSeconds, newEnd - dragOriginStart), dragOriginNote
+                                        maxOf(MinNoteSeconds, time - dragOriginStart), dragOriginNote
                                     )
                                 }
                                 DragMode.ResizeLeft -> {
-                                    val newStart = snap((change.position.x / pixelsPerSecond).toDouble())
-                                        .coerceIn(0.0, dragOriginEnd - MinNoteSeconds)
+                                    val newStart = time.coerceIn(0.0, dragOriginEnd - MinNoteSeconds)
                                     s.resizeNote(
                                         dragIndex, newStart, dragOriginEnd - newStart, dragOriginNote
                                     )
@@ -501,7 +519,7 @@ fun PianoRollEditor(
                             onPress = { offset ->
                                 // Audition on press and release on lift, so a preview
                                 // cannot leave a note sounding.
-                                val hit = noteAtPoint(notes, offset, pixelsPerSecond, noteHeight, highest)
+                                val hit = hitNote(offset)
                                 if (hit != null) {
                                     previewOn(hit.note.note)
                                     tryAwaitRelease()
@@ -510,13 +528,12 @@ fun PianoRollEditor(
                             },
                             onDoubleTap = { offset ->
                                 val s = session ?: return@detectTapGestures
-                                val hit = noteAtPoint(notes, offset, pixelsPerSecond, noteHeight, highest)
+                                val hit = hitNote(offset)
                                 if (hit != null) {
                                     s.deleteNote(hit.index)
                                     commit("delete")
                                 } else {
-                                    val start = snap((offset.x / pixelsPerSecond).toDouble())
-                                        .coerceAtLeast(0.0)
+                                    val start = snap(secondsAt(offset.x)).coerceAtLeast(0.0)
                                     val pitch = (highest - (offset.y / noteHeight).toInt()).coerceIn(0, 127)
                                     val quarter = 60.0 / bpm
                                     s.createNote(start, quarter, pitch, DefaultNoteVelocity)
@@ -526,6 +543,7 @@ fun PianoRollEditor(
                         )
                     }) {
                     Canvas(Modifier.fillMaxSize()) {
+                        val start = startSeconds()
                         for (r in 0 until NoteCount) {
                             val midi = highest - r
                             val y = r * noteHeight
@@ -534,21 +552,23 @@ fun PianoRollEditor(
                                 Offset(0f, y), Size(size.width, noteHeight - 0.5f)
                             )
                         }
-                        if (snapSeconds > 0.0 && snapSeconds * pixelsPerSecond >= 3.0) {
-                            var t = 0.0
-                            while (t * pixelsPerSecond < size.width) {
-                                val x = (t * pixelsPerSecond).toFloat()
+                        val snapWidth = snapSeconds * pixelsPerSecond
+                        if (snapWidth >= 3.0) {
+                            var lineX = -(start % snapSeconds) * pixelsPerSecond
+                            while (lineX < size.width) {
+                                val x = lineX.toFloat()
                                 drawLine(c.gridLine, Offset(x, 0f), Offset(x, size.height), 1f)
-                                t += snapSeconds
+                                lineX += snapWidth
                             }
                         }
                         // Drawn straight from the session: a drag has already been
                         // applied to it, so there is no pending offset to add here.
                         notes.forEach { entry ->
                             val n = entry.note
-                            val isSelected = session?.isNoteSelected(entry.index) == true
-                            val x = (n.startSeconds * pixelsPerSecond).toFloat()
+                            val x = ((n.startSeconds - start) * pixelsPerSecond).toFloat()
                             val w = (n.durationSeconds * pixelsPerSecond).toFloat().coerceAtLeast(2f)
+                            if (x >= size.width || x + w <= 0f) return@forEach
+                            val isSelected = session?.isNoteSelected(entry.index) == true
                             val y = (highest - n.note) * noteHeight
                             drawRect(
                                 if (isSelected) c.noteSelected
@@ -557,7 +577,7 @@ fun PianoRollEditor(
                             )
                         }
                         playbackBeat?.let { beat ->
-                            val x = (beat * 60.0 / clipTempo * pixelsPerSecond).toFloat()
+                            val x = ((beat * 60.0 / clipTempo - start) * pixelsPerSecond).toFloat()
                             if (x >= 0f && x <= size.width)
                                 drawLine(c.playhead, Offset(x, 0f), Offset(x, size.height), 2f)
                         }
@@ -569,7 +589,7 @@ fun PianoRollEditor(
         Row(Modifier.fillMaxWidth()) {
             // Indented past the key column so the bar spans exactly the grid it moves.
             Spacer(Modifier.width(KeyColumnWidth))
-            HorizontalEditorScrollbar(hScroll, Modifier.weight(1f))
+            HorizontalEditorScrollbar(hScroll, viewportWidth, maxScrollPx, scrollPx, Modifier.weight(1f))
             // The corner the two bars would otherwise fight over.
             Spacer(Modifier.width(EditorScrollbarThickness))
         }
@@ -662,16 +682,17 @@ private fun noteName(midi: Int) = "${NoteNames[((midi % 12) + 12) % 12]}${midi /
  */
 private data class IndexedNote(val index: Int, val note: PianoRollNote)
 
-/** [offset] is in content coordinates, which is what the scrolled canvas reports. */
+/** The horizontal offset is relative to the viewport, and the vertical offset is in grid coordinates. */
 private fun noteAtPoint(
     notes: List<IndexedNote>,
     offset: Offset,
+    startSeconds: Double,
     pixelsPerSecond: Float,
     noteHeight: Float,
     highest: Int
 ): IndexedNote? = notes.firstOrNull { entry ->
     val n = entry.note
-    val x = (n.startSeconds * pixelsPerSecond).toFloat()
+    val x = ((n.startSeconds - startSeconds) * pixelsPerSecond).toFloat()
     val w = (n.durationSeconds * pixelsPerSecond).toFloat().coerceAtLeast(2f)
     val y = (highest - n.note) * noteHeight
     offset.x in x..(x + w) && offset.y in y..(y + noteHeight)

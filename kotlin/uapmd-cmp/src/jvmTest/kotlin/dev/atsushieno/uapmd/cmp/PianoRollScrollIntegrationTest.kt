@@ -8,6 +8,10 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import dev.atsushieno.uapmd.AppModel
 import dev.atsushieno.uapmd.TimelinePosition
@@ -18,6 +22,12 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Assume.assumeTrue
 import java.io.File
+import javax.sound.midi.MidiEvent
+import javax.sound.midi.MidiSystem
+import javax.sound.midi.Sequence
+import javax.sound.midi.ShortMessage
+import kotlin.io.path.createTempFile
+import kotlin.math.abs
 import kotlin.test.Test
 
 /** `EditorPalette.scrollThumb` in the dark scheme, as the bitmap reports it. */
@@ -39,6 +49,64 @@ private val ThumbArgb = 0xFF5E5E70.toInt()
 class PianoRollScrollIntegrationTest {
     @Test
     fun wheelAndScrollbarsScrollThePianoRoll() = runAgainstAppModel(::scrollPianoRoll)
+}
+
+class PianoRollZoomIntegrationTest {
+    @Test
+    fun longClipCanZoomToOneBeat() = runAgainstAppModel { model, check ->
+        model.notifyUiReady()
+        notifyPersistentStorageReadyForPlatform(model)
+
+        val midi = createTempFile(suffix = ".mid").toFile()
+        try {
+            val sequence = Sequence(Sequence.PPQ, 120)
+            val track = sequence.createTrack()
+            for (beat in listOf(0L, 640L)) {
+                track.add(MidiEvent(ShortMessage(ShortMessage.NOTE_ON, 0, 60, 100), beat * 120))
+                track.add(MidiEvent(ShortMessage(ShortMessage.NOTE_OFF, 0, 60, 0), (beat + 1) * 120))
+            }
+            MidiSystem.write(sequence, 0, midi)
+            val added = model.sequencer.engine.timeline.addMidiClipFromFile(0, TimelinePosition(0L, 0.0), midi.path)
+            require(added.success) { "Could not import long MIDI clip: ${added.error}" }
+            java.awt.EventQueue.invokeAndWait { }
+
+            val scene = newScene(added.clipId)
+            try {
+                var now = 0L
+                fun frame() { now += 16_000_000L; scene.render(now) }
+                fun nodes() = scene.semanticsOwners.single().getAllSemanticsNodes(mergingEnabled = false)
+                fun horizontalRange() = nodes().firstNotNullOf {
+                    it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)
+                }
+
+                frame()
+                frame()
+                val thumb = findThumbCenter(scene.pixels(now), vertical = false) ?: error("No horizontal thumb")
+                scene.sendPointerEvent(PointerEventType.Enter, thumb, type = PointerType.Mouse)
+                scene.sendPointerEvent(PointerEventType.Press, thumb, type = PointerType.Mouse)
+                for (step in 1..6) {
+                    scene.sendPointerEvent(PointerEventType.Move, thumb + Offset(step * 8f, 0f), type = PointerType.Mouse)
+                    frame()
+                }
+                scene.sendPointerEvent(PointerEventType.Release, thumb + Offset(48f, 0f), type = PointerType.Mouse)
+                frame()
+                val before = horizontalRange().value()
+
+                val zoom = nodes().first { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.current == 4f }
+                require(zoom.config[SemanticsActions.SetProgress].action?.invoke(0f) == true)
+                frame()
+                frame()
+
+                val zoomed = horizontalRange()
+                check("a one-beat viewport can scroll beyond Compose's 262,142 px constraint limit", zoomed.maxValue() > 262_142f)
+                check("zoom preserves the time at the left edge", before > 0f && abs(zoomed.value() - before * 16f) < 1f)
+            } finally {
+                scene.close()
+            }
+        } finally {
+            midi.delete()
+        }
+    }
 }
 
 private const val SceneWidth = 900

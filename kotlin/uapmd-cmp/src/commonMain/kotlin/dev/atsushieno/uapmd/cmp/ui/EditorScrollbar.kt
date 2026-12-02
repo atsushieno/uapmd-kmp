@@ -2,9 +2,12 @@ package dev.atsushieno.uapmd.cmp.ui
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,8 +50,7 @@ private val ThumbThickness = 12.dp
 private val MinThumbLength = 48.dp
 
 /**
- * A scrollbar for a [ScrollState], for the editors that draw themselves into a
- * `Canvas` inside a scrolling viewport.
+ * A scrollbar for an editor canvas inside a scrolling viewport.
  *
  * Compose Multiplatform has no common scrollbar — `VerticalScrollbar` is desktop
  * only — and the piano roll needs one on every target it runs on. Dragging the
@@ -57,35 +59,50 @@ private val MinThumbLength = 48.dp
  */
 @Composable
 fun VerticalEditorScrollbar(state: ScrollState, modifier: Modifier = Modifier) {
-    EditorScrollbar(state, vertical = true, modifier = modifier.width(EditorScrollbarThickness))
+    EditorScrollbar(
+        state, state.viewportSize, state.maxValue.toFloat(), { state.value.toFloat() },
+        vertical = true, modifier = modifier.width(EditorScrollbarThickness)
+    )
 }
 
 @Composable
-fun HorizontalEditorScrollbar(state: ScrollState, modifier: Modifier = Modifier) {
-    EditorScrollbar(state, vertical = false, modifier = modifier.height(EditorScrollbarThickness))
+internal fun HorizontalEditorScrollbar(
+    state: ScrollableState,
+    viewport: Int,
+    max: Float,
+    scrollOffset: () -> Float,
+    modifier: Modifier = Modifier
+) {
+    EditorScrollbar(
+        state, viewport, max, scrollOffset,
+        vertical = false, modifier = modifier.height(EditorScrollbarThickness)
+    )
 }
 
 @Composable
-private fun EditorScrollbar(state: ScrollState, vertical: Boolean, modifier: Modifier) {
+private fun EditorScrollbar(
+    state: ScrollableState,
+    viewport: Int,
+    max: Float,
+    scrollOffset: () -> Float,
+    vertical: Boolean,
+    modifier: Modifier
+) {
     val c = editorPalette
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     var trackPx by remember { mutableStateOf(0) }
 
-    val max = state.maxValue
-    // Both are only known once the scrolling container has been measured, and until
-    // then maxValue is Int.MAX_VALUE — geometry from that would flash a hairline
-    // thumb for a frame, so no thumb is drawn until they are real.
-    val viewport = state.viewportSize
     val ready = trackPx > 0 && viewport > 0 && max > 0
 
     val minThumb = with(density) { MinThumbLength.toPx() }
     val thumbPx =
         if (!ready) 0f
-        else (trackPx * viewport.toFloat() / (viewport.toFloat() + max.toFloat()))
+        else (trackPx * viewport.toFloat() / (viewport + max))
             .coerceIn(minThumb.coerceAtMost(trackPx.toFloat()), trackPx.toFloat())
     val travel = (trackPx - thumbPx).coerceAtLeast(0f)
-    val offsetPx = if (travel <= 0f) 0f else travel * (state.value.toFloat() / max)
+    val scroll = scrollOffset()
+    val offsetPx = if (travel <= 0f) 0f else travel * (scroll / max)
     // One pixel of thumb travel is this many pixels of scroll, which is what makes a
     // drag of the thumb move the view by the matching amount.
     val scrollPerThumbPx = if (travel <= 0f) 0f else max / travel
@@ -93,7 +110,7 @@ private fun EditorScrollbar(state: ScrollState, vertical: Boolean, modifier: Mod
     // The geometry changes with every pixel scrolled. Read through these rather than
     // keyed into `pointerInput`, or each scrolled pixel restarts the gesture handler
     // and the drag it is in the middle of dies.
-    val geometry by rememberUpdatedState(ThumbGeometry(ready, thumbPx, offsetPx, scrollPerThumbPx, viewport, max))
+    val geometry by rememberUpdatedState(ThumbGeometry(ready, thumbPx, offsetPx, scrollPerThumbPx, viewport, scroll, max))
 
     Box(
         modifier
@@ -107,7 +124,7 @@ private fun EditorScrollbar(state: ScrollState, vertical: Boolean, modifier: Mod
                     // drags only, so its taps fall through to here.
                     if (at >= g.offsetPx && at <= g.offsetPx + g.thumbPx) return@detectTapGestures
                     val page = if (at < g.offsetPx) -g.viewport else g.viewport
-                    scope.launch { state.animateScrollTo((state.value + page).coerceIn(0, g.max)) }
+                    scope.launch { state.animateScrollBy(page.toFloat().coerceIn(-g.scroll, g.max - g.scroll)) }
                 }
             }
     ) {
@@ -131,7 +148,7 @@ private fun EditorScrollbar(state: ScrollState, vertical: Boolean, modifier: Mod
             else
                 Modifier.fillMaxHeight()
                     .width(with(density) { thumbPx.toDp() })
-                    .offset(x = with(density) { offsetPx.toDp() }))
+                    .absoluteOffset(x = with(density) { offsetPx.toDp() }))
                 .pointerInput(vertical) {
                     detectDragGestures { change, delta ->
                         change.consume()
@@ -162,5 +179,6 @@ private data class ThumbGeometry(
     val offsetPx: Float,
     val scrollPerThumbPx: Float,
     val viewport: Int,
-    val max: Int
+    val scroll: Float,
+    val max: Float
 )
