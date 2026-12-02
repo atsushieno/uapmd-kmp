@@ -90,6 +90,15 @@ import dev.atsushieno.uapmd.instantiateAppModel
 /** The block size uapmd-app runs at on Android; see applyDefaultAudioBufferSize. */
 private const val DefaultAudioBufferFrames = 512
 
+/**
+ * The block size AppModel creates the engine with (uapmd's
+ * `DEFAULT_AUDIO_BUFFER_SIZE`). AppModel has no getter for its buffer size.
+ */
+private const val InitialAudioBufferFrames = 1024
+
+/** A device index meaning "the platform picks the device", as in uapmd-app. */
+const val SystemDefaultAudioDevice = -1
+
 class UapmdHost private constructor(val model: AppModel) {
 
     private val uiDispatcher = kotlinx.coroutines.Dispatchers.Main
@@ -676,15 +685,40 @@ class UapmdHost private constructor(val model: AppModel) {
     }
 
     /**
-     * Returns a status line, or null when the change applied cleanly. Indexes
-     * are per direction; -1 is the system default and
-     * [dev.atsushieno.uapmd.AudioDeviceManager.NO_DEVICE_INDEX] leaves that
-     * direction closed.
+     * The devices and buffer size the engine was last configured with, which
+     * Device Settings shows. They are kept here because the dialog's own state
+     * is discarded when its window closes. uapmd-app keeps them in MainWindow's
+     * `AudioDeviceSettings` for the same reason. Only a reconfiguration that
+     * succeeded changes them.
+     *
+     * Device indexes are per direction. [SystemDefaultAudioDevice] lets the
+     * platform pick, and [dev.atsushieno.uapmd.AudioDeviceManager.NO_DEVICE_INDEX]
+     * leaves that direction closed.
+     */
+    var selectedInputDevice by mutableStateOf(SystemDefaultAudioDevice)
+        private set
+    var selectedOutputDevice by mutableStateOf(SystemDefaultAudioDevice)
+        private set
+    var audioBufferSize by mutableStateOf(InitialAudioBufferFrames)
+        private set
+
+    /**
+     * Reopens the audio device. Returns a status line, or null when the change
+     * applied cleanly. A [bufferSize] of 0 keeps the current size, which is what
+     * uapmd-app passes while automatic buffer sizing is on.
      */
     fun applyDeviceSettings(inputIndex: Int, outputIndex: Int, sampleRate: Int, bufferSize: Int): String? {
-        // AppModel owns the UI-facing values; the sequencer owns the device.
-        model.updateAudioDeviceSettings(sampleRate, bufferSize.toUInt())
         val ok = sequencer.reconfigureAudioDevice(inputIndex, outputIndex, sampleRate.toUInt(), bufferSize.toUInt())
+        if (ok) {
+            selectedInputDevice = inputIndex
+            selectedOutputDevice = outputIndex
+            if (bufferSize > 0)
+                audioBufferSize = bufferSize
+            // The device may have opened at another rate than requested, and
+            // AppModel owns the UI-facing values (uapmd-app updates them after
+            // a successful reconfiguration too).
+            model.updateAudioDeviceSettings(sequencer.sampleRate, bufferSize.toUInt())
+        }
         refresh()
         return if (ok) null else "Failed to reconfigure the audio device."
     }
@@ -740,13 +774,15 @@ class UapmdHost private constructor(val model: AppModel) {
      * turned off: uapmd-app runs at `internalCapacity=512 stabilizedBlock=512`,
      * and this matches it rather than inventing a value. Device Settings still
      * lets the user re-enable auto sizing or pick another size.
+     *
+     * It keeps the selected devices: it runs a few seconds after startup, and a
+     * device picked before then must not be replaced by the default.
      */
     fun applyDefaultAudioBufferSize() {
         model.autoBufferSizeEnabled = false
         val sampleRate = model.sampleRate.takeIf { it > 0 } ?: 48000
         val ok = runCatching {
-            model.updateAudioDeviceSettings(sampleRate, DefaultAudioBufferFrames.toUInt())
-            sequencer.reconfigureAudioDevice(-1, -1, sampleRate.toUInt(), DefaultAudioBufferFrames.toUInt())
+            applyDeviceSettings(selectedInputDevice, selectedOutputDevice, sampleRate, DefaultAudioBufferFrames) == null
         }.getOrDefault(false)
         println("uapmd.cmp: default audio buffer ${DefaultAudioBufferFrames} applied=$ok")
     }
@@ -2537,7 +2573,7 @@ private suspend fun runStartupDevHooks(host: UapmdHost) = kotlinx.coroutines.cor
         startupBufferSize().takeIf { it > 0 }?.let { bs ->
             val sr = host.model.sampleRate.takeIf { it > 0 } ?: 48000
             println("uapmd.cmp dev hook: reconfiguring audio device to bufferSize=$bs")
-            host.applyDeviceSettings(-1, -1, sr, bs)
+            host.applyDeviceSettings(host.selectedInputDevice, host.selectedOutputDevice, sr, bs)
             kotlinx.coroutines.delay(1500)
         }
         if (startupLoadProjectPath() == null)

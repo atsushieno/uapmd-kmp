@@ -29,6 +29,7 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import dev.atsushieno.uapmd.AudioDeviceManager
+import dev.atsushieno.uapmd.cmp.SystemDefaultAudioDevice
 import dev.atsushieno.uapmd.cmp.UapmdHost
 import dev.atsushieno.uapmd.cmp.platformHardwareConcurrency
 import dev.atsushieno.uapmd.cmp.platformSupportsAudioWorkerSettings
@@ -36,13 +37,14 @@ import dev.atsushieno.uapmd.cmp.platformSupportsAudioWorkerSettings
 private val SampleRates = listOf(44100, 48000, 88200, 96000)
 private val BufferSizes = listOf(128, 256, 512, 1024, 2048)
 
-/** `AudioDeviceSettings`'s "System Default": the platform picks the device. */
-private const val SystemDefault = -1
-
 /**
  * uapmd-app's Device Settings. Audio in/out, sample rate, buffer size and the
  * auto-buffer-size switch AppModel owns, then - on desktop - the audio worker
  * controls.
+ *
+ * Every change reopens the device at once, as uapmd-app's combo boxes do. The
+ * selection is [UapmdHost]'s, so reopening the window shows the device in use
+ * rather than "System Default".
  *
  * Input offers "None" as well (`AudioIODeviceManager::kNoDeviceIndex`), which
  * leaves the input closed instead of falling back to the default device.
@@ -53,10 +55,9 @@ private const val SystemDefault = -1
 @Composable
 fun DeviceSettings(host: UapmdHost) {
     val devices = remember { host.audioDevices() }
-    var inputIndex by remember { mutableStateOf(SystemDefault) }
-    var outputIndex by remember { mutableStateOf(SystemDefault) }
+    // AppModel's sample rate and auto-buffer flag are not Compose state, so they
+    // are re-read after each change.
     var sampleRate by remember { mutableStateOf(host.model.sampleRate.takeIf { it > 0 } ?: 48000) }
-    var bufferSize by remember { mutableStateOf(1024) }
     var autoBuffer by remember { mutableStateOf(host.model.autoBufferSizeEnabled) }
     var status by remember { mutableStateOf<String?>(null) }
     var inMenu by remember { mutableStateOf(false) }
@@ -64,12 +65,23 @@ fun DeviceSettings(host: UapmdHost) {
     var srMenu by remember { mutableStateOf(false) }
     var bsMenu by remember { mutableStateOf(false) }
 
+    fun apply(
+        input: Int = host.selectedInputDevice,
+        output: Int = host.selectedOutputDevice,
+        rate: Int = sampleRate,
+        bufferSize: Int = host.audioBufferSize
+    ) {
+        // uapmd-app passes 0 while automatic sizing is on: the device picks.
+        status = host.applyDeviceSettings(input, output, rate, if (autoBuffer) 0 else bufferSize)
+        sampleRate = host.model.sampleRate.takeIf { it > 0 } ?: rate
+    }
+
     // Scrolls: with the worker controls it outgrows a small floating window.
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        DevicePicker("Input Device", devices.filter { it.isInput }, inputIndex, allowNone = true, inMenu,
-            { inMenu = it }, { inputIndex = it })
-        DevicePicker("Output Device", devices.filter { !it.isInput }, outputIndex, allowNone = false, outMenu,
-            { outMenu = it }, { outputIndex = it })
+        DevicePicker("Input Device", devices.filter { it.isInput }, host.selectedInputDevice, allowNone = true,
+            inMenu, { inMenu = it }, { apply(input = it) })
+        DevicePicker("Output Device", devices.filter { !it.isInput }, host.selectedOutputDevice, allowNone = false,
+            outMenu, { outMenu = it }, { apply(output = it) })
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Sample rate", Modifier.width(96.dp), style = MaterialTheme.typography.bodySmall)
@@ -77,7 +89,7 @@ fun DeviceSettings(host: UapmdHost) {
                 Button(onClick = { srMenu = true }) { Text("$sampleRate") }
                 DropdownMenu(expanded = srMenu, onDismissRequest = { srMenu = false }) {
                     SampleRates.forEach { r ->
-                        DropdownMenuItem(text = { Text("$r") }, onClick = { sampleRate = r; srMenu = false })
+                        DropdownMenuItem(text = { Text("$r") }, onClick = { srMenu = false; apply(rate = r) })
                     }
                 }
             }
@@ -86,27 +98,25 @@ fun DeviceSettings(host: UapmdHost) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Buffer size", Modifier.width(96.dp), style = MaterialTheme.typography.bodySmall)
             androidx.compose.foundation.layout.Box {
-                Button(onClick = { bsMenu = true }, enabled = !autoBuffer) { Text("$bufferSize") }
+                Button(onClick = { bsMenu = true }, enabled = !autoBuffer) { Text("${host.audioBufferSize}") }
                 DropdownMenu(expanded = bsMenu, onDismissRequest = { bsMenu = false }) {
                     BufferSizes.forEach { b ->
-                        DropdownMenuItem(text = { Text("$b") }, onClick = { bufferSize = b; bsMenu = false })
+                        DropdownMenuItem(text = { Text("$b") }, onClick = { bsMenu = false; apply(bufferSize = b) })
                     }
                 }
             }
             Checkbox(checked = autoBuffer, onCheckedChange = {
-                autoBuffer = it
                 host.model.autoBufferSizeEnabled = it
+                // AppModel refuses it where the platform has no automatic sizing.
+                autoBuffer = host.model.autoBufferSizeEnabled
+                apply()
             })
             Text("Auto", style = MaterialTheme.typography.bodySmall)
         }
 
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
-
-        Button(onClick = {
-            status = host.applyDeviceSettings(inputIndex, outputIndex, sampleRate, bufferSize)
-        }) { Text("Apply") }
-
-        status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        status?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
 
         if (platformSupportsAudioWorkerSettings) AudioWorkerSettings(host)
 
@@ -213,14 +223,14 @@ private fun DevicePicker(
             Button(onClick = { setExpanded(true) }) {
                 Text(
                     when (selectedIndex) {
-                        SystemDefault -> "System Default"
+                        SystemDefaultAudioDevice -> "System Default"
                         AudioDeviceManager.NO_DEVICE_INDEX -> "None"
                         else -> devices.firstOrNull { it.index == selectedIndex }?.name ?: "System Default"
                     }
                 )
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { setExpanded(false) }) {
-                DropdownMenuItem(text = { Text("System Default") }, onClick = { onSelect(SystemDefault); setExpanded(false) })
+                DropdownMenuItem(text = { Text("System Default") }, onClick = { onSelect(SystemDefaultAudioDevice); setExpanded(false) })
                 if (allowNone)
                     DropdownMenuItem(text = { Text("None") }, onClick = {
                         onSelect(AudioDeviceManager.NO_DEVICE_INDEX); setExpanded(false)
