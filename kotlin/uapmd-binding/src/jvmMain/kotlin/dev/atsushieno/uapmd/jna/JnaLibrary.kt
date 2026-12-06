@@ -1312,6 +1312,7 @@ interface UapmdLibrary : Library {
 
     fun uapmd_instance_latency_in_samples(inst: Pointer?): Int
     fun uapmd_instance_tail_length_in_seconds(inst: Pointer?): Double
+    fun uapmd_instance_requires_realtime_processing(inst: Pointer?): Byte
     fun uapmd_instance_requires_replacing_process(inst: Pointer?): Boolean
 
     fun uapmd_instance_parameter_count(inst: Pointer?): Int

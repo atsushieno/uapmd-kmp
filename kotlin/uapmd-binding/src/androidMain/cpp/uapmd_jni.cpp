@@ -315,6 +315,10 @@ JNIEXPORT jdouble JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdInstanceTailL
         JNIEnv*, jclass, jlong h) {
     return uapmd_instance_tail_length_in_seconds(j2p<uapmd_plugin_instance_t>(h));
 }
+JNIEXPORT jboolean JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdInstanceRequiresRealTimeProcessing(
+        JNIEnv*, jclass, jlong h) {
+    return uapmd_instance_requires_realtime_processing(j2p<uapmd_plugin_instance_t>(h));
+}
 JNIEXPORT jboolean JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdInstanceRequiresReplacingProcess(
         JNIEnv*, jclass, jlong h) {
     return uapmd_instance_requires_replacing_process(j2p<uapmd_plugin_instance_t>(h));

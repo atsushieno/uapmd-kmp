@@ -14,6 +14,8 @@ interface PluginInstance {
 
     val latencyInSamples: UInt
     val tailLengthInSeconds: Double
+    /** Whether this plugin needs realtime processing. Engines without this query report false. */
+    val requiresRealTimeProcessing: Boolean
     val requiresReplacingProcess: Boolean
 
     val parameterCount: UInt

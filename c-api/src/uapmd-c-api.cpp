@@ -200,6 +200,17 @@ void uapmd_instance_set_audio_processing_mode(uapmd_plugin_instance_t inst, uapm
     I(inst)->setAudioProcessingMode(static_cast<uapmd_plugin_hosting::AudioProcessingMode>(mode));
 }
 
+template <typename Instance>
+static bool instance_requires_realtime_processing(const Instance& instance) {
+    if constexpr (requires { instance.requiresRealTimeProcessing(); })
+        return instance.requiresRealTimeProcessing();
+    return false;
+}
+
+bool uapmd_instance_requires_realtime_processing(uapmd_plugin_instance_t inst) {
+    return inst && instance_requires_realtime_processing(*I(inst));
+}
+
 uint32_t uapmd_instance_latency_in_samples(uapmd_plugin_instance_t inst) { return I(inst)->latencyInSamples(); }
 double   uapmd_instance_tail_length_in_seconds(uapmd_plugin_instance_t inst) { return I(inst)->tailLengthInSeconds(); }
 bool     uapmd_instance_requires_replacing_process(uapmd_plugin_instance_t inst) { return I(inst)->requiresReplacingProcess(); }

@@ -207,6 +207,8 @@ external interface UapmdCApiModule : JsAny {
     fun uapmdInstanceLatencyInSamples(inst: Int): Int
     @JsName("_uapmd_instance_tail_length_in_seconds")
     fun uapmdInstanceTailLengthInSeconds(inst: Int): Double
+    @JsName("_uapmd_instance_requires_realtime_processing")
+    fun uapmdInstanceRequiresRealTimeProcessing(inst: Int): Int
     @JsName("_uapmd_instance_requires_replacing_process")
     fun uapmdInstanceRequiresReplacingProcess(inst: Int): Boolean
     @JsName("_uapmd_instance_parameter_count")

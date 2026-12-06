@@ -36,6 +36,7 @@ object JniBridge {
     @JvmStatic external fun uapmdInstanceSetAudioProcessingMode(h: Long, mode: Int)
     @JvmStatic external fun uapmdInstanceLatencyInSamples(h: Long): Int
     @JvmStatic external fun uapmdInstanceTailLengthInSeconds(h: Long): Double
+    @JvmStatic external fun uapmdInstanceRequiresRealTimeProcessing(h: Long): Boolean
     @JvmStatic external fun uapmdInstanceRequiresReplacingProcess(h: Long): Boolean
     @JvmStatic external fun uapmdInstanceParameterCount(h: Long): Int
     @JvmStatic external fun uapmdInstanceGetParameterValue(h: Long, idx: Int): Double

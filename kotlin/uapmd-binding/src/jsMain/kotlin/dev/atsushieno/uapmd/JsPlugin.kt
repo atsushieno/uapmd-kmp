@@ -34,6 +34,9 @@ class JsPluginInstance internal constructor(
     override val tailLengthInSeconds: Double
         get() = jsMod._uapmd_instance_tail_length_in_seconds(handle) as Double
 
+    override val requiresRealTimeProcessing: Boolean
+        get() = (jsMod._uapmd_instance_requires_realtime_processing(handle) as Int) != 0
+
     override val requiresReplacingProcess: Boolean
         get() = jsMod._uapmd_instance_requires_replacing_process(handle) as Boolean
 

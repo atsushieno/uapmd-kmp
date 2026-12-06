@@ -38,6 +38,9 @@ class WasmJsPluginInstance internal constructor(
     override val tailLengthInSeconds: Double
         get() = wasmMod.uapmdInstanceTailLengthInSeconds(handle)
 
+    override val requiresRealTimeProcessing: Boolean
+        get() = wasmMod.uapmdInstanceRequiresRealTimeProcessing(handle) != 0
+
     override val requiresReplacingProcess: Boolean
         get() = wasmMod.uapmdInstanceRequiresReplacingProcess(handle)
 

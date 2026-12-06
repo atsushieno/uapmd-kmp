@@ -21,6 +21,7 @@ class ParameterMetadataObserverTest {
         override var bypassed = false
         override val latencyInSamples = 0u
         override val tailLengthInSeconds = 0.0
+        override val requiresRealTimeProcessing = false
         override val requiresReplacingProcess = false
         override fun startProcessing() = 0
         override fun stopProcessing() = 0

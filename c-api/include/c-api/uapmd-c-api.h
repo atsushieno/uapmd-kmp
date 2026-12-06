@@ -28,6 +28,8 @@ UAPMD_C_EXPORT void uapmd_instance_set_audio_processing_mode(uapmd_plugin_instan
 
 UAPMD_C_EXPORT uint32_t uapmd_instance_latency_in_samples(uapmd_plugin_instance_t inst);
 UAPMD_C_EXPORT double   uapmd_instance_tail_length_in_seconds(uapmd_plugin_instance_t inst);
+/* Query the realtime requirement when the linked engine exposes it. */
+UAPMD_C_EXPORT bool     uapmd_instance_requires_realtime_processing(uapmd_plugin_instance_t inst);
 UAPMD_C_EXPORT bool     uapmd_instance_requires_replacing_process(uapmd_plugin_instance_t inst);
 
 /* Parameters */

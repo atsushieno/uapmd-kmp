@@ -39,6 +39,7 @@ class AndroidPluginInstance internal constructor(
 
     override val latencyInSamples: UInt get() = JniBridge.uapmdInstanceLatencyInSamples(handle).toUInt()
     override val tailLengthInSeconds: Double get() = JniBridge.uapmdInstanceTailLengthInSeconds(handle)
+    override val requiresRealTimeProcessing: Boolean get() = JniBridge.uapmdInstanceRequiresRealTimeProcessing(handle)
     override val requiresReplacingProcess: Boolean get() = JniBridge.uapmdInstanceRequiresReplacingProcess(handle)
 
     override val parameterCount: UInt get() = JniBridge.uapmdInstanceParameterCount(handle).toUInt()

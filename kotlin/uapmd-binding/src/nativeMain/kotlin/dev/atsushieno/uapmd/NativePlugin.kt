@@ -43,6 +43,7 @@ class NativePluginInstance internal constructor(
 
     override val latencyInSamples: UInt get() = uapmd_instance_latency_in_samples(handle)
     override val tailLengthInSeconds: Double get() = uapmd_instance_tail_length_in_seconds(handle)
+    override val requiresRealTimeProcessing: Boolean get() = uapmd_instance_requires_realtime_processing(handle)
     override val requiresReplacingProcess: Boolean get() = uapmd_instance_requires_replacing_process(handle)
 
     override val parameterCount: UInt get() = uapmd_instance_parameter_count(handle)

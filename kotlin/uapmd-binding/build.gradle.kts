@@ -86,6 +86,7 @@ android {
     ndkVersion = "28.2.13676358"
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
+        consumerProguardFiles("consumer-rules.pro")
         // androidaudioplugin-ara ships arm64-v8a and x86_64 only (ARA_API has no 32-bit ARM
         // support), and Gradle resolves its prefab package for every ABI built. uapmd's own
         // Android app builds the same two.
@@ -119,6 +120,15 @@ android {
     }
     buildFeatures {
         prefab = true
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        // libremidi resolves this shared listener by its Java class name.
+        variant.sources.java?.addStaticSourceDirectory(
+            repoRoot.resolve("external/uapmd/android/app/src/main/java/dev/celtera/libremidi").absolutePath
+        )
     }
 }
 
