@@ -49,6 +49,22 @@ class JvmSequencerEngine internal constructor(
     override fun getTrack(index: UInt): SequencerTrack =
         JvmSequencerTrack(lib.uapmd_engine_get_track(handle, index.toInt()) ?: error("track $index not found"))
 
+    override fun platformMidiConnections(direction: MidiPortDirection): List<MidiPortTrackConnection> {
+        val count = lib.uapmd_engine_platform_midi_connections(handle, direction.isInput, null, 0)
+        if (count == 0) return emptyList()
+        @Suppress("UNCHECKED_CAST")
+        val rows = UapmdMidiPortTrackConnection().toArray(count) as Array<UapmdMidiPortTrackConnection>
+        val filled = lib.uapmd_engine_platform_midi_connections(handle, direction.isInput, rows[0], count)
+        return List(filled) { index ->
+            val row = rows[index]
+            row.read()
+            MidiPortTrackConnection(row.port_id.orEmpty(), row.track_id.orEmpty())
+        }
+    }
+
+    override fun setPlatformMidiConnection(direction: MidiPortDirection, connection: MidiPortTrackConnection, connected: Boolean): Boolean =
+        lib.uapmd_engine_set_platform_midi_connection(handle, direction.isInput, connection.portId, connection.trackId, connected)
+
     override fun captureMixerPeaks(enabled: Boolean) = lib.uapmd_engine_capture_mixer_peaks(handle, enabled)
     override fun setTrackStereoBalance(trackIndex: Int, bus: UInt, balance: Double) = lib.uapmd_engine_set_track_stereo_balance(handle, trackIndex, bus.toInt(), balance)
     override fun setTrackOutputPanner(trackIndex: Int, bus: UInt, panner: TrackOutputPanner?): Boolean =

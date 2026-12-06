@@ -84,6 +84,15 @@ static void jstr_release(JNIEnv* env, jstring s, const char* c) {
     if (s) env->ReleaseStringUTFChars(s, c);
 }
 
+static std::string utf8_bytes(JNIEnv* env, jbyteArray bytes) {
+    if (!bytes) return {};
+    const auto length = env->GetArrayLength(bytes);
+    std::string result(static_cast<size_t>(length), '\0');
+    if (length > 0)
+        env->GetByteArrayRegion(bytes, 0, length, reinterpret_cast<jbyte*>(result.data()));
+    return result;
+}
+
 // ─── Async callback context ───────────────────────────────────────────────────
 
 struct AsyncCtx {
@@ -1018,6 +1027,40 @@ JNIEXPORT jlong JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdEngineFunctionB
         JNIEnv*, jclass, jlong h) { return p2j(uapmd_engine_function_block_manager(j2p<uapmd_sequencer_engine_t>(h))); }
 JNIEXPORT jint JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdEngineTrackCount(
         JNIEnv*, jclass, jlong h) { return static_cast<jint>(uapmd_engine_track_count(j2p<uapmd_sequencer_engine_t>(h))); }
+
+JNIEXPORT jobjectArray JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdEnginePlatformMidiConnections(
+        JNIEnv* env, jclass, jlong h, jboolean is_input) {
+    const auto engine = j2p<uapmd_sequencer_engine_t>(h);
+    const auto count = uapmd_engine_platform_midi_connections(engine, is_input, nullptr, 0);
+    std::vector<uapmd_midi_port_track_connection_t> connections(count);
+    const auto filled = count ? uapmd_engine_platform_midi_connections(engine, is_input, connections.data(), count) : 0;
+    const auto string_class = env->FindClass("java/lang/String");
+    if (!string_class) return nullptr;
+    const auto result = env->NewObjectArray(static_cast<jsize>(filled * 2), string_class, nullptr);
+    if (!result) return nullptr;
+    const auto set = [env, result](jsize index, const char* value) {
+        const auto string = env->NewStringUTF(value);
+        if (!string) return false;
+        env->SetObjectArrayElement(result, index, string);
+        env->DeleteLocalRef(string);
+        return !env->ExceptionCheck();
+    };
+    for (uint32_t i = 0; i < filled; ++i)
+        if (!set(static_cast<jsize>(i * 2), connections[i].port_id) ||
+            !set(static_cast<jsize>(i * 2 + 1), connections[i].track_id))
+            return nullptr;
+    return result;
+}
+
+JNIEXPORT jboolean JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdEngineSetPlatformMidiConnection(
+        JNIEnv* env, jclass, jlong h, jboolean is_input, jbyteArray port_id, jbyteArray track_id, jboolean connected) {
+    const auto port = utf8_bytes(env, port_id);
+    if (env->ExceptionCheck()) return false;
+    const auto track = utf8_bytes(env, track_id);
+    if (env->ExceptionCheck()) return false;
+    return uapmd_engine_set_platform_midi_connection(
+        j2p<uapmd_sequencer_engine_t>(h), is_input, port.c_str(), track.c_str(), connected);
+}
 JNIEXPORT jlong JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdEngineGetTrack(
         JNIEnv*, jclass, jlong h, jint idx) { return p2j(uapmd_engine_get_track(j2p<uapmd_sequencer_engine_t>(h), idx)); }
 JNIEXPORT jlong JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdEngineMasterTrack(
@@ -1274,17 +1317,10 @@ JNIEXPORT jboolean JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdEngineSetTra
         JNIEnv* env, jclass, jlong h, jint track, jint bus, jbyteArray node_type, jbyteArray parameters_json) {
     // Use standard UTF-8 bytes here. JNI strings use modified UTF-8, which
     // cannot be written verbatim to the project's JSON sidecar.
-    const auto asString = [env](jbyteArray bytes) {
-        if (!bytes)
-            return std::string{};
-        const auto length = env->GetArrayLength(bytes);
-        std::string result(static_cast<size_t>(length), '\0');
-        if (length > 0)
-            env->GetByteArrayRegion(bytes, 0, length, reinterpret_cast<jbyte*>(result.data()));
-        return result;
-    };
-    const auto type = asString(node_type);
-    const auto parameters = asString(parameters_json);
+    const auto type = utf8_bytes(env, node_type);
+    if (env->ExceptionCheck())
+        return false;
+    const auto parameters = utf8_bytes(env, parameters_json);
     if (env->ExceptionCheck())
         return false;
     return uapmd_engine_set_track_output_panner(j2p<uapmd_sequencer_engine_t>(h), track,

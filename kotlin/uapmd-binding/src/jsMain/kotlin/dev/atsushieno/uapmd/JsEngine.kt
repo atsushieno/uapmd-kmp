@@ -54,6 +54,26 @@ class JsSequencerEngine internal constructor(
     override val trackCount: UInt
         get() = (jsMod._uapmd_engine_track_count(handle) as Int).toUInt()
 
+    override fun platformMidiConnections(direction: MidiPortDirection): List<MidiPortTrackConnection> {
+        val count = jsMod._uapmd_engine_platform_midi_connections(handle, direction.isInput, 0, 0) as Int
+        if (count == 0) return emptyList()
+        // Two 32-bit string pointers per row.
+        return withWasmMem(count * 8) { out ->
+            val filled = jsMod._uapmd_engine_platform_midi_connections(handle, direction.isInput, out, count) as Int
+            List(filled) { index ->
+                val row = out + index * 8
+                val portId = jsMod.getValue(row, "i32") as Int
+                val trackId = jsMod.getValue(row + 4, "i32") as Int
+                MidiPortTrackConnection(jsMod.UTF8ToString(portId) as String, jsMod.UTF8ToString(trackId) as String)
+            }
+        }
+    }
+
+    override fun setPlatformMidiConnection(direction: MidiPortDirection, connection: MidiPortTrackConnection, connected: Boolean): Boolean =
+        withJsTwoCStrings(connection.portId, connection.trackId) { portId, trackId ->
+            (jsMod._uapmd_engine_set_platform_midi_connection(handle, direction.isInput, portId, trackId, connected) as Int) != 0
+        }
+
     override fun getTrack(index: UInt): SequencerTrack =
         JsSequencerTrack(jsMod._uapmd_engine_get_track(handle, index.toInt()) as Int)
 

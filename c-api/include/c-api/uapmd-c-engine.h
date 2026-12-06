@@ -167,6 +167,18 @@ UAPMD_C_EXPORT int32_t uapmd_engine_find_track_for_instance(uapmd_sequencer_engi
 UAPMD_C_EXPORT uint8_t uapmd_engine_get_instance_group(uapmd_sequencer_engine_t engine, int32_t instance_id);
 UAPMD_C_EXPORT bool    uapmd_engine_set_instance_group(uapmd_sequencer_engine_t engine, int32_t instance_id, uint8_t group);
 
+/* Platform MIDI routes, keyed by MIDI port ID and timeline track reference ID. */
+typedef struct uapmd_midi_port_track_connection {
+    const char* port_id;
+    const char* track_id;
+} uapmd_midi_port_track_connection_t;
+
+/* Pass NULL to get the count. Returned strings are valid until the next call
+ * to this getter on the same thread. Call both functions on the control thread. */
+UAPMD_C_EXPORT uint32_t uapmd_engine_platform_midi_connections(uapmd_sequencer_engine_t engine, bool is_input, uapmd_midi_port_track_connection_t* out, uint32_t out_count);
+/* Returns false if a connection could not be opened or the track is invalid. */
+UAPMD_C_EXPORT bool uapmd_engine_set_platform_midi_connection(uapmd_sequencer_engine_t engine, bool is_input, const char* port_id, const char* track_id, bool connected);
+
 /* Latency */
 UAPMD_C_EXPORT uint32_t uapmd_engine_track_latency(uapmd_sequencer_engine_t engine, int32_t track_index);
 UAPMD_C_EXPORT uint32_t uapmd_engine_master_track_latency(uapmd_sequencer_engine_t engine);

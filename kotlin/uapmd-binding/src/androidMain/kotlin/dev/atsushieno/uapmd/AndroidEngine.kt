@@ -39,6 +39,16 @@ class AndroidSequencerEngine internal constructor(
 
     override val trackCount: UInt get() = JniBridge.uapmdEngineTrackCount(handle).toUInt()
 
+    override fun platformMidiConnections(direction: MidiPortDirection): List<MidiPortTrackConnection> {
+        val rows = JniBridge.uapmdEnginePlatformMidiConnections(handle, direction.isInput)
+        return List(rows.size / 2) { index -> MidiPortTrackConnection(rows[index * 2], rows[index * 2 + 1]) }
+    }
+
+    override fun setPlatformMidiConnection(direction: MidiPortDirection, connection: MidiPortTrackConnection, connected: Boolean): Boolean =
+        JniBridge.uapmdEngineSetPlatformMidiConnection(
+            handle, direction.isInput, connection.portId.encodeToByteArray(), connection.trackId.encodeToByteArray(), connected
+        )
+
     override fun getTrack(index: UInt): SequencerTrack =
         AndroidSequencerTrack(JniBridge.uapmdEngineGetTrack(handle, index.toInt()))
 

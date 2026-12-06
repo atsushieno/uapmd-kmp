@@ -43,6 +43,20 @@ class NativeSequencerEngine internal constructor(
     override fun getTrack(index: UInt): SequencerTrack =
         NativeSequencerTrack(uapmd_engine_get_track(handle, index)!!)
 
+    override fun platformMidiConnections(direction: MidiPortDirection): List<MidiPortTrackConnection> = memScoped {
+        val count = uapmd_engine_platform_midi_connections(handle, direction.isInput, null, 0u)
+        if (count == 0u) return@memScoped emptyList()
+        val rows = allocArray<uapmd_midi_port_track_connection_t>(count.toInt())
+        val filled = uapmd_engine_platform_midi_connections(handle, direction.isInput, rows, count)
+        List(filled.toInt()) { index ->
+            val row = rows[index]
+            MidiPortTrackConnection(row.port_id?.toKString().orEmpty(), row.track_id?.toKString().orEmpty())
+        }
+    }
+
+    override fun setPlatformMidiConnection(direction: MidiPortDirection, connection: MidiPortTrackConnection, connected: Boolean): Boolean =
+        uapmd_engine_set_platform_midi_connection(handle, direction.isInput, connection.portId, connection.trackId, connected)
+
     override fun captureMixerPeaks(enabled: Boolean) = uapmd_engine_capture_mixer_peaks(handle, enabled)
     override fun setTrackStereoBalance(trackIndex: Int, bus: UInt, balance: Double) = uapmd_engine_set_track_stereo_balance(handle, trackIndex, bus, balance)
     override fun setTrackOutputPanner(trackIndex: Int, bus: UInt, panner: TrackOutputPanner?): Boolean =

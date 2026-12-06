@@ -17,6 +17,12 @@ interface SequencerEngine {
     fun getTrack(index: UInt): SequencerTrack
     val masterTrack: SequencerTrack
 
+    /** Current platform MIDI routes. Read and change these on the control thread. */
+    fun platformMidiConnections(direction: MidiPortDirection): List<MidiPortTrackConnection>
+
+    /** Set a route for a port from [AppModel] using the timeline track's reference ID. */
+    fun setPlatformMidiConnection(direction: MidiPortDirection, connection: MidiPortTrackConnection, connected: Boolean): Boolean
+
     fun captureMixerPeaks(enabled: Boolean)
     /** Undoable edit for the stereo control on a zero-based output bus. */
     fun setTrackStereoBalance(trackIndex: Int, bus: UInt, balance: Double): Boolean
@@ -284,6 +290,14 @@ interface AudioIODevice {
     fun stop(): Int
     val isPlaying: Boolean
 }
+
+enum class MidiPortDirection {
+    Input, Output;
+
+    internal val isInput get() = this == Input
+}
+
+data class MidiPortTrackConnection(val portId: String, val trackId: String)
 
 /** Marker for a platform MIDI I/O device handle. */
 interface MidiIODevice

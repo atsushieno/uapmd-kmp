@@ -224,6 +224,8 @@ object JniBridge {
     @JvmStatic external fun uapmdEngineNotifyPluginEditorVisibilityChanged(h: Long, id: Int, visible: Boolean)
     @JvmStatic external fun uapmdEngineFunctionBlockManager(h: Long): Long
     @JvmStatic external fun uapmdEngineTrackCount(h: Long): Int
+    @JvmStatic external fun uapmdEnginePlatformMidiConnections(h: Long, isInput: Boolean): Array<String>
+    @JvmStatic external fun uapmdEngineSetPlatformMidiConnection(h: Long, isInput: Boolean, portId: ByteArray, trackId: ByteArray, connected: Boolean): Boolean
     @JvmStatic external fun uapmdEngineGetTrack(h: Long, idx: Int): Long
     @JvmStatic external fun uapmdEngineMasterTrack(h: Long): Long
     @JvmStatic external fun uapmdEngineAddEmptyTrack(h: Long): Int

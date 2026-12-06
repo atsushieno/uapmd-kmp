@@ -337,6 +337,10 @@ external interface UapmdCApiModule : JsAny {
     fun uapmdEngineTimeline(handle: Int): Int
     @JsName("_uapmd_engine_track_count")
     fun uapmdEngineTrackCount(handle: Int): Int
+    @JsName("_uapmd_engine_platform_midi_connections")
+    fun uapmdEnginePlatformMidiConnections(handle: Int, isInput: Boolean, out: Int, count: Int): Int
+    @JsName("_uapmd_engine_set_platform_midi_connection")
+    fun uapmdEngineSetPlatformMidiConnection(handle: Int, isInput: Boolean, portId: Int, trackId: Int, connected: Boolean): Int
     @JsName("_uapmd_engine_get_track")
     fun uapmdEngineGetTrack(handle: Int, index: Int): Int
     @JsName("_uapmd_engine_master_track")

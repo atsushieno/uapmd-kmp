@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <exception>
 #include <filesystem>
 #include <functional>
 #include <limits>
@@ -42,6 +43,36 @@ static uapmd::TimelinePosition to_cpp(uapmd_timeline_position_t p) {
 
 static uapmd_timeline_position_t to_c(const uapmd::TimelinePosition& p) {
     return { p.samples, p.legacy_beats };
+}
+
+uint32_t uapmd_engine_platform_midi_connections(uapmd_sequencer_engine_t engine, bool is_input,
+                                                uapmd_midi_port_track_connection_t* out, uint32_t out_count) {
+    if (!engine) return 0;
+    thread_local std::vector<uapmd::MidiPortTrackConnection> connections;
+    connections = is_input ? E(engine)->platformMidiInputConnections() : E(engine)->platformMidiOutputConnections();
+    if (!out) return static_cast<uint32_t>(connections.size());
+    const auto count = std::min(out_count, static_cast<uint32_t>(connections.size()));
+    for (uint32_t i = 0; i < count; ++i)
+        out[i] = {connections[i].portId.c_str(), connections[i].trackId.c_str()};
+    return count;
+}
+
+bool uapmd_engine_set_platform_midi_connection(uapmd_sequencer_engine_t engine, bool is_input,
+                                               const char* port_id, const char* track_id, bool connected) {
+    if (!engine || !port_id || !*port_id || !track_id || !*track_id) return false;
+    try {
+        if (connected)
+            return is_input ? E(engine)->connectPlatformMidiInputToTrack(port_id, track_id)
+                            : E(engine)->connectPlatformMidiOutputToTrack(port_id, track_id);
+        if (is_input)
+            E(engine)->disconnectPlatformMidiInputFromTrack(port_id, track_id);
+        else
+            E(engine)->disconnectPlatformMidiOutputFromTrack(port_id, track_id);
+        return true;
+    } catch (const std::exception&) {
+        // libremidi can throw if a port is unavailable when it is opened.
+        return false;
+    }
 }
 
 /* ── Ownership registry for engines ──────────────────────────────────────── */

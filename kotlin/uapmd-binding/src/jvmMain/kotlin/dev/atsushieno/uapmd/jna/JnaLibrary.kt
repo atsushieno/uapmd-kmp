@@ -995,6 +995,12 @@ open class UapmdMidiPortInfo : Structure() {
     @JvmField var display_name: String? = null
 }
 
+@FieldOrder("port_id", "track_id")
+open class UapmdMidiPortTrackConnection : Structure() {
+    @JvmField var port_id: String? = null
+    @JvmField var track_id: String? = null
+}
+
 @FieldOrder("has_content", "start_seconds", "end_seconds", "duration_seconds")
 open class UapmdTimelineContentBounds : Structure() {
     @JvmField var has_content: Byte = 0
@@ -1517,6 +1523,9 @@ interface UapmdLibrary : Library {
     fun uapmd_engine_get_track(engine: Pointer?, index: Int): Pointer?
     fun uapmd_engine_master_track(engine: Pointer?): Pointer?
     fun uapmd_engine_add_empty_track(engine: Pointer?): Int
+
+    fun uapmd_engine_platform_midi_connections(engine: Pointer?, isInput: Boolean, out: UapmdMidiPortTrackConnection?, count: Int): Int
+    fun uapmd_engine_set_platform_midi_connection(engine: Pointer?, isInput: Boolean, portId: String, trackId: String, connected: Boolean): Boolean
 
     fun uapmd_engine_add_plugin_to_track(
         engine: Pointer?,

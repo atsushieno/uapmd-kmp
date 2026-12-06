@@ -48,9 +48,6 @@ private val BufferSizes = listOf(128, 256, 512, 1024, 2048)
  *
  * Input offers "None" as well (`AudioIODeviceManager::kNoDeviceIndex`), which
  * leaves the input closed instead of falling back to the default device.
- *
- * The platform MIDI in/out routing section is absent: it needs the MIDI port
- * list, which the C API does not expose.
  */
 @Composable
 fun DeviceSettings(host: UapmdHost) {
@@ -120,11 +117,8 @@ fun DeviceSettings(host: UapmdHost) {
 
         if (platformSupportsAudioWorkerSettings) AudioWorkerSettings(host)
 
-        Text(
-            "Platform MIDI routing needs the MIDI port list, which the C API does not expose.",
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(top = 6.dp)
-        )
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        PlatformMidiSettings(host)
     }
 }
 
