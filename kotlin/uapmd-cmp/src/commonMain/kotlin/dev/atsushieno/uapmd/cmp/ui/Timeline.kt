@@ -42,7 +42,6 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -126,8 +125,6 @@ internal fun fixed(value: Double, decimals: Int): String {
  * uapmd-app's legend uses icon buttons sized to one glyph plus frame padding.
  * Text-sized buttons overflow the legend and push Solo off the edge.
  */
-private val TightPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-private val IconButtonSize = 30.dp
 
 /**
  * Legend width adapts to the window: a fixed 260dp eats two thirds of a phone
@@ -136,7 +133,7 @@ private val IconButtonSize = 30.dp
 private val LegendPad = 4.dp
 private val LegendGap = 3.dp
 private val TrackLabelWidth = 26.dp
-private val LegendWidth = LegendPad * 2 + TrackLabelWidth + IconButtonSize * 4 + LegendGap * 4
+private val LegendWidth = LegendPad * 2 + TrackLabelWidth + CompactIconButtonSize * 4 + LegendGap * 4
 private const val NarrowWidthThreshold = 620
 /**
  * Row height. Narrow screens wrap the legend controls onto a third line, so the
@@ -1681,11 +1678,11 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWaveform(
  * Legend button icons.
  *
  * uapmd-app labels these with Font Awesome glyphs plus a hover tooltip
- * (`renderIconButtonWithTooltip`; `FontIcons.hpp` picks clipboard-list,
- * diagram-project and ellipsis-vertical). We ship no icon font, and bare Unicode
+ * (`renderIconButtonWithTooltip`; `FontIcons.hpp` picks clipboard-list and
+ * diagram-project). We ship no icon font, and bare Unicode
  * substitutes were the wrong answer: `⛓` renders as tofu on macOS and `▤` reads
  * as a smudge at this size. Compose Multiplatform 1.10 has no material-icons
- * artifact either, so the three shapes are drawn here - they cost nothing,
+ * artifact either, so the shapes are drawn here - they cost nothing,
  * render identically on all five targets, and each carries uapmd-app's tooltip.
  */
 
@@ -1745,39 +1742,6 @@ private fun FreezeIcon(tint: Color) = Canvas(Modifier.size(LegendIconSize)) {
     }
 }
 
-/** ellipsis-vertical. */
-@Composable
-private fun MoreIcon(tint: Color) = Canvas(Modifier.size(LegendIconSize)) {
-    val r = size.minDimension * 0.11f
-    listOf(0.18f, 0.5f, 0.82f).forEach {
-        drawCircle(tint, r, Offset(size.width / 2f, size.height * it))
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LegendIconButton(
-    tooltip: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-    icon: @Composable (Color) -> Unit
-) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
-        tooltip = { PlainTooltip { Text(tooltip) } },
-        state = rememberTooltipState()
-    ) {
-        Button(
-            onClick = onClick,
-            enabled = enabled,
-            contentPadding = TightPadding,
-            modifier = Modifier.size(IconButtonSize)
-        ) {
-            icon(LocalContentColor.current)
-        }
-    }
-}
-
 /** A legend's M or S: plain, or lit in [litColor]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1797,8 +1761,8 @@ private fun LegendToggleButton(
         Button(
             onClick = onClick,
             enabled = enabled,
-            contentPadding = TightPadding,
-            modifier = Modifier.size(IconButtonSize),
+            contentPadding = CompactButtonPadding,
+            modifier = Modifier.size(CompactIconButtonSize),
             colors = if (lit) ButtonDefaults.buttonColors(containerColor = litColor)
             else ButtonDefaults.buttonColors()
         ) { Text(label, style = MaterialTheme.typography.labelSmall) }
@@ -1844,7 +1808,7 @@ private fun TrackLegend(
 
             // Clips popup, as uapmd-app's first legend button.
             Box {
-                LegendIconButton("Track details and clips", onClick = { clipsMenu = true }) { ClipsIcon(it) }
+                CompactIconButton("Track details and clips", onClick = { clipsMenu = true }) { ClipsIcon(it) }
                 DropdownMenu(expanded = clipsMenu, onDismissRequest = { clipsMenu = false }) {
                     DropdownMenuItem(text = { Text("Show in Mixer") }, onClick = {
                         clipsMenu = false
@@ -1894,7 +1858,7 @@ private fun TrackLegend(
                 }
             }
 
-            LegendIconButton(
+            CompactIconButton(
                 "Show track graph",
                 enabled = !trackBusy,
                 onClick = {
@@ -1936,7 +1900,7 @@ private fun TrackLegend(
             val rendering = freezeState == FreezeRuntimeState.Rendering
             val queued = frozen && freezeState == FreezeRuntimeState.Live
             val nextPolicyOn = !(rendering || frozen)
-            LegendIconButton(
+            CompactIconButton(
                 when {
                     rendering -> "Track freezing: rendering (click to cancel)"
                     queued -> "Track freezing: queued (click to cancel)"
@@ -1965,7 +1929,7 @@ private fun TrackLegend(
             Box(Modifier.weight(1f)) {
                 Button(
                     onClick = { if (instances.isEmpty()) openSelectorForTrack() else pluginMenu = true },
-                    contentPadding = TightPadding,
+                    contentPadding = CompactButtonPadding,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -1984,7 +1948,7 @@ private fun TrackLegend(
             }
 
             Box {
-                LegendIconButton("More track actions", onClick = { moreMenu = true }) { MoreIcon(it) }
+                OverflowButton("More track actions", onClick = { moreMenu = true })
                 DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
                     if (host.trackExists(trackIndex)) {
                         val bypassed = host.trackBypassed(trackIndex)
@@ -2075,7 +2039,7 @@ private fun MasterTrackLegend(host: UapmdHost, windows: FloatingWindowManager, t
             Text("Master", style = MaterialTheme.typography.labelMedium)
 
             Box {
-                LegendIconButton("Track details and clips", onClick = { clipsMenu = true }) { ClipsIcon(it) }
+                CompactIconButton("Track details and clips", onClick = { clipsMenu = true }) { ClipsIcon(it) }
                 DropdownMenu(expanded = clipsMenu, onDismissRequest = { clipsMenu = false }) {
                     DropdownMenuItem(text = { Text("Show in Mixer") }, onClick = {
                         clipsMenu = false
@@ -2106,7 +2070,7 @@ private fun MasterTrackLegend(host: UapmdHost, windows: FloatingWindowManager, t
                 }
             }
 
-            LegendIconButton(
+            CompactIconButton(
                 "Show track graph",
                 onClick = {
                     windows.open("graph:master", "Master Track Graph", DpSize(620.dp, 440.dp)) {
@@ -2128,7 +2092,7 @@ private fun MasterTrackLegend(host: UapmdHost, windows: FloatingWindowManager, t
                             }
                         } else pluginMenu = true
                     },
-                    contentPadding = TightPadding,
+                    contentPadding = CompactButtonPadding,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(

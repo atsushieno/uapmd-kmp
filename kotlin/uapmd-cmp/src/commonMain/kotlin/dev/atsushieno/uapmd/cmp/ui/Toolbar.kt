@@ -1,6 +1,5 @@
 package dev.atsushieno.uapmd.cmp.ui
 
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -133,20 +132,8 @@ fun Toolbar(
                 }
             }
 
-            // uapmd-app's arrow beside the engine switch: audio engine actions.
-            Box {
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
-                    tooltip = { PlainTooltip { Text("Audio engine actions") } },
-                    state = rememberTooltipState()
-                ) {
-                    // A narrow arrow, as uapmd-app's contextActionArrowButton, not a full-width button.
-                    Button(
-                        onClick = { engineActionsOpen = true },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                        modifier = Modifier.defaultMinSize(minWidth = 1.dp)
-                    ) { Text("▾") }
-                }
+            Box(Modifier.align(Alignment.CenterVertically)) {
+                OverflowButton("Audio engine actions", onClick = { engineActionsOpen = true })
                 DropdownMenu(expanded = engineActionsOpen, onDismissRequest = { engineActionsOpen = false }) {
                     DropdownMenuItem(
                         text = { Text("Reload all plugins") },
