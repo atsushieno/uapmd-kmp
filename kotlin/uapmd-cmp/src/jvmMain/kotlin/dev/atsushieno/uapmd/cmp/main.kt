@@ -1,10 +1,13 @@
 package dev.atsushieno.uapmd.cmp
 
-import androidx.compose.ui.window.Window
+import androidx.compose.ui.graphics.toPainter
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import dev.atsushieno.uapmd.initJvmEventLoop
 import java.awt.Desktop
+import java.awt.Taskbar
+import javax.imageio.ImageIO
 
 /**
  * AppKit's menu Quit never reaches [Window]'s onCloseRequest: it runs
@@ -34,6 +37,14 @@ fun main() {
     // See docs/uapmd-cmp-plan.md §2.3.
     initJvmEventLoop()
     installQuitHandler()
+    val icon = ImageIO.read(ClassLoader.getSystemResource("uapmd-cmp.png"))
+    if (Taskbar.isTaskbarSupported()) {
+        val taskbar = Taskbar.getTaskbar()
+        if (taskbar.isSupported(Taskbar.Feature.ICON_IMAGE)) {
+            taskbar.iconImage = icon
+        }
+    }
+    val windowIcon = icon.toPainter()
     application {
         // -Duapmd.cmp.windowSize=WxH lets the desktop build stand in for a
         // phone screen, so narrow-layout problems show up without a device.
@@ -50,6 +61,7 @@ fun main() {
                 exitApplication()
             },
             title = "uapmd-cmp",
+            icon = windowIcon,
             state = androidx.compose.ui.window.rememberWindowState(
                 width = (sized?.get(0) ?: 1100).dp,
                 height = (sized?.get(1) ?: 800).dp

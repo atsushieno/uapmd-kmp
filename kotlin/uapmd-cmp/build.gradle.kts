@@ -168,6 +168,9 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "uapmd-cmp"
             packageVersion = "1.0.0"
+            macOS { iconFile.set(project.file("packaging/uapmd-cmp.icns")) }
+            windows { iconFile.set(project.file("packaging/uapmd-cmp.ico")) }
+            linux { iconFile.set(project.file("src/jvmMain/resources/uapmd-cmp.png")) }
         }
     }
 }
