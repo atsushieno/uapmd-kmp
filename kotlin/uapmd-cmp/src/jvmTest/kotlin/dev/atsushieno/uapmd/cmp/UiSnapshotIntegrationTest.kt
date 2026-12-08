@@ -2,7 +2,6 @@ package dev.atsushieno.uapmd.cmp
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
@@ -18,6 +17,8 @@ import dev.atsushieno.uapmd.cmp.ui.JsfxSettingsWindow
 import dev.atsushieno.uapmd.cmp.ui.StepSequencerEditor
 import dev.atsushieno.uapmd.cmp.ui.Timeline
 import dev.atsushieno.uapmd.cmp.ui.InstanceDetails
+import dev.atsushieno.uapmd.cmp.ui.Mixer
+import dev.atsushieno.uapmd.cmp.ui.UapmdTheme
 import dev.atsushieno.uapmd.cmp.ui.PianoRollEditor
 import dev.atsushieno.uapmd.cmp.ui.TrackGraphEditor
 import dev.atsushieno.uapmd.cmp.ui.SequenceEditor
@@ -44,7 +45,13 @@ import kotlin.test.Test
  */
 class UiSnapshotIntegrationTest {
     @Test
-    fun aViewRendersToAPng() = runAgainstAppModel(::renderSnapshot)
+    fun aViewRendersToAPng() {
+        // Off-screen rendering needs no window system. Headless, the JVM never
+        // registers with macOS as an app, so a run that dies does not leave
+        // macOS asking to "reopen windows" on every later java launch.
+        System.setProperty("java.awt.headless", "true")
+        runAgainstAppModel(::renderSnapshot)
+    }
 }
 
 private fun renderSnapshot(model: AppModel, check: (String, Boolean) -> Unit) {
@@ -57,6 +64,7 @@ private fun renderSnapshot(model: AppModel, check: (String, Boolean) -> Unit) {
     // The device screenshots are at ~2.6x; match that so dp sizes read the same.
     val density = System.getProperty("uapmd.cmp.snapshotDensity")?.toFloatOrNull() ?: 2.625f
 
+    check("running headless", java.awt.GraphicsEnvironment.isHeadless())
     model.notifyUiReady()
     model.notifyPersistentStorageReady()
 
@@ -134,159 +142,169 @@ private fun renderSnapshot(model: AppModel, check: (String, Boolean) -> Unit) {
     // The addin windows need the addins the app starts with.
     val sceneHost = UapmdHost.attach(model)
     if (view == "vmidi" || view == "augene2" || view == "toolbar") sceneHost.initAddins()
-    if (view == "steps") {
-        val added = model.createEmptyMidiClip(0, 0L, tickResolution = 480u, bpm = 120.0)
-        stepClip = added.clipId
-        // Bake a pattern in, or the editor opens on its "this clip did not come
-        // from here" confirmation instead of the grid.
-        val setupHost = UapmdHost.attach(model)
-        var pattern = dev.atsushieno.uapmd.cmp.StepSequencerModel
-            .emptyPattern(setupHost.clipTickResolution(0, stepClip))
-        listOf(0, 4, 8, 12).forEach { pattern = pattern.toggle(36, it, 0.95f, 0.5f) }
-        listOf(4, 12).forEach { pattern = pattern.toggle(38, it, 0.8f, 0.4f) }
-        listOf(0, 2, 4, 6, 8, 10, 12, 14).forEach { pattern = pattern.toggle(42, it, 0.45f, 0.25f) }
-        val err = setupHost.applyStepPattern(0, stepClip, pattern)
-        println("step sequencer snapshot: clip ${added.clipId} ok=${added.success} apply=${err ?: "ok"}")
-        java.awt.EventQueue.invokeAndWait { }
-    }
-    // The clip grips: two butted clips, as in the layout that used to make a grab
-    // at one clip's end land on its neighbour, and a clip whose start was trimmed.
-    if (view == "clipgrips") {
-        val sampleRate = model.sampleRate.takeIf { it > 0 } ?: 48000
-        val setupHost = UapmdHost.attach(model)
-        fun patternClip(track: Int, atSeconds: Double): Int {
-            val added = model.createEmptyMidiClip(track, (atSeconds * sampleRate).toLong(), tickResolution = 480u, bpm = 120.0)
-            var pattern = dev.atsushieno.uapmd.cmp.StepSequencerModel
-                .emptyPattern(setupHost.clipTickResolution(track, added.clipId))
-            (0 until 16).forEach { pattern = pattern.toggle(48 + (it * 5) % 12, it, 0.8f, 0.5f) }
-            setupHost.applyStepPattern(track, added.clipId, pattern)
-            return added.clipId
-        }
-        val first = patternClip(0, 0.0)
-        val firstClip = model.sequencer.engine.timeline.getTrack(0u).getClips().first { it.clipId == first }
-        patternClip(0, (firstClip.positionSamples + firstClip.durationSamples).toDouble() / sampleRate)
-        val trimmed = patternClip(1, 1.0)
-        val ok = model.sequencer.engine.timeline.commands.trimClipStart(1, trimmed, sampleRate / 2L)
-        val after = model.sequencer.engine.timeline.getTrack(1u).getClips().first { it.clipId == trimmed }
-        println("clip grips snapshot: trim ok=$ok start=${after.positionSamples} offset=${after.sourceOffsetSamples} length=${after.durationSamples}")
-        // A trim has to survive a save and a reload, which starts every clip over
-        // from its source's full length.
-        System.getProperty("uapmd.cmp.snapshotRoundTrip")?.let { dir ->
-            val file = java.io.File(dir, "clipgrips.uapmd").absolutePath
-            val saved = model.saveProjectSync(file)
-            val loaded = model.loadProject(file)
-            java.awt.EventQueue.invokeAndWait { }
-            val reloaded = model.sequencer.engine.timeline.getTrack(1u).getClips().firstOrNull()
-            println("clip grips round trip: saved=${saved.success} ${saved.error ?: ""} loaded=${loaded.success} ${loaded.error ?: ""} " +
-                "start=${reloaded?.positionSamples} offset=${reloaded?.sourceOffsetSamples} length=${reloaded?.durationSamples}")
-        }
-        java.awt.EventQueue.invokeAndWait { }
-    }
-    if (view == "pianoroll") {
-        val midi = System.getProperty("uapmd.probe.midi") ?: defaultMidiFile().path
-        val added = model.sequencer.engine.timeline
-            .addMidiClipFromFile(0, dev.atsushieno.uapmd.TimelinePosition(0L, 0.0), midi)
-        pianoRollClip = added.clipId
-        println("piano roll snapshot: clip ${added.clipId} ok=${added.success} err=${added.error}")
-        // What the session actually makes of the clip, so an empty-looking grid can
-        // be told from a grid scrolled away from its notes.
-        model.pianoRollClipSnapshot(0, added.clipId, 4.0)?.use { snap ->
-            val ns = snap.notes
-            println("piano roll snapshot: ready=${snap.isReady} err='${snap.error}' " +
-                "notes=${ns.size} pitch=${snap.minNote}..${snap.maxNote} dur=${snap.durationSeconds}s")
-            ns.take(5).forEach { n ->
-                println("   note ${n.note} @ ${n.startSeconds}s for ${n.durationSeconds}s vel=${n.velocity}")
-            }
-            if (ns.isNotEmpty())
-                println("   start range ${ns.minOf { it.startSeconds }}..${ns.maxOf { it.startSeconds }}s")
-        }
-        java.awt.EventQueue.invokeAndWait { }
-    }
-    if (view == "graph" || view == "instance" || view == "vmidi") {
-        val pluginHost = model.sequencer.engine.pluginHost
-        val entry = (0 until pluginHost.catalogEntryCount.toInt())
-            .mapNotNull { pluginHost.getCatalogEntry(it.toUInt()) }
-            .sortedBy { if (it.format == "AU") 0 else 1 }
-            .firstOrNull()
-        if (entry != null) {
-            var done = false
-            model.createPluginInstance(entry.format, entry.pluginId, -1) { done = true }
-            val started = System.currentTimeMillis()
-            while (!done && System.currentTimeMillis() - started < 30_000) Thread.sleep(50)
-            java.awt.EventQueue.invokeAndWait { }
-        }
-        if (view == "graph") {
-            // Deliberately does NOT convert the track to the editor graph: opening
-            // the editor has to do that itself, exactly as uapmd-app does. Converting
-            // here would hide the case where the window opens on the simple chain and
-            // draws every node unconnected.
-            graphTrack = (0 until model.trackCount.toInt()).firstOrNull { t ->
-                model.getTrackGraphNodes(t).nodes.any { it.instanceId >= 0 }
-            } ?: 0
-            println("graph snapshot: track $graphTrack, " +
-                "${model.getTrackGraphConnections(graphTrack).connections.size} connection(s) before opening")
-        }
-    }
-
-    val scene = ImageComposeScene(width = width, height = height, density = Density(density))
+    // The addins hold the engine: they have to be cleaned up before the AppModel
+    // goes, as the app's own quit does. Skipping this left the ARA addin's static
+    // entry to tear down against a destroyed engine at exit, crashing the JVM.
     try {
-        scene.setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface(color = MaterialTheme.colorScheme.background) {
-                    val host = remember { sceneHost }
-                    host.refresh()
-                    // -Duapmd.cmp.snapshotView picks the view: "selector" for the
-                    // Plugin Selector, "graph" for a track's graph editor, the
-                    // timeline otherwise.
-                    when (view) {
-                        "selector" -> PluginSelector(host)
-                        "pluginlist" -> {
-                            host.refreshCatalog()
-                            PluginList(
-                                host.catalog, null, {},
-                                initialGroupMode = PluginGroupMode.entries.firstOrNull {
-                                    it.name == System.getProperty("uapmd.cmp.snapshotGroup")
-                                } ?: PluginGroupMode.Format
+        if (view == "steps") {
+            val added = model.createEmptyMidiClip(0, 0L, tickResolution = 480u, bpm = 120.0)
+            stepClip = added.clipId
+            // Bake a pattern in, or the editor opens on its "this clip did not come
+            // from here" confirmation instead of the grid.
+            val setupHost = UapmdHost.attach(model)
+            var pattern = dev.atsushieno.uapmd.cmp.StepSequencerModel
+                .emptyPattern(setupHost.clipTickResolution(0, stepClip))
+            listOf(0, 4, 8, 12).forEach { pattern = pattern.toggle(36, it, 0.95f, 0.5f) }
+            listOf(4, 12).forEach { pattern = pattern.toggle(38, it, 0.8f, 0.4f) }
+            listOf(0, 2, 4, 6, 8, 10, 12, 14).forEach { pattern = pattern.toggle(42, it, 0.45f, 0.25f) }
+            val err = setupHost.applyStepPattern(0, stepClip, pattern)
+            println("step sequencer snapshot: clip ${added.clipId} ok=${added.success} apply=${err ?: "ok"}")
+            java.awt.EventQueue.invokeAndWait { }
+        }
+        // The clip grips: two butted clips, as in the layout that used to make a grab
+        // at one clip's end land on its neighbour, and a clip whose start was trimmed.
+        if (view == "clipgrips") {
+            val sampleRate = model.sampleRate.takeIf { it > 0 } ?: 48000
+            val setupHost = UapmdHost.attach(model)
+            fun patternClip(track: Int, atSeconds: Double): Int {
+                val added = model.createEmptyMidiClip(track, (atSeconds * sampleRate).toLong(), tickResolution = 480u, bpm = 120.0)
+                var pattern = dev.atsushieno.uapmd.cmp.StepSequencerModel
+                    .emptyPattern(setupHost.clipTickResolution(track, added.clipId))
+                (0 until 16).forEach { pattern = pattern.toggle(48 + (it * 5) % 12, it, 0.8f, 0.5f) }
+                setupHost.applyStepPattern(track, added.clipId, pattern)
+                return added.clipId
+            }
+            val first = patternClip(0, 0.0)
+            val firstClip = model.sequencer.engine.timeline.getTrack(0u).getClips().first { it.clipId == first }
+            patternClip(0, (firstClip.positionSamples + firstClip.durationSamples).toDouble() / sampleRate)
+            val trimmed = patternClip(1, 1.0)
+            val ok = model.sequencer.engine.timeline.commands.trimClipStart(1, trimmed, sampleRate / 2L)
+            val after = model.sequencer.engine.timeline.getTrack(1u).getClips().first { it.clipId == trimmed }
+            println("clip grips snapshot: trim ok=$ok start=${after.positionSamples} offset=${after.sourceOffsetSamples} length=${after.durationSamples}")
+            // A trim has to survive a save and a reload, which starts every clip over
+            // from its source's full length.
+            System.getProperty("uapmd.cmp.snapshotRoundTrip")?.let { dir ->
+                val file = java.io.File(dir, "clipgrips.uapmd").absolutePath
+                val saved = model.saveProjectSync(file)
+                val loaded = model.loadProject(file)
+                java.awt.EventQueue.invokeAndWait { }
+                val reloaded = model.sequencer.engine.timeline.getTrack(1u).getClips().firstOrNull()
+                println("clip grips round trip: saved=${saved.success} ${saved.error ?: ""} loaded=${loaded.success} ${loaded.error ?: ""} " +
+                    "start=${reloaded?.positionSamples} offset=${reloaded?.sourceOffsetSamples} length=${reloaded?.durationSamples}")
+            }
+            java.awt.EventQueue.invokeAndWait { }
+        }
+        if (view == "pianoroll") {
+            val midi = System.getProperty("uapmd.probe.midi") ?: defaultMidiFile().path
+            val added = model.sequencer.engine.timeline
+                .addMidiClipFromFile(0, dev.atsushieno.uapmd.TimelinePosition(0L, 0.0), midi)
+            pianoRollClip = added.clipId
+            println("piano roll snapshot: clip ${added.clipId} ok=${added.success} err=${added.error}")
+            // What the session actually makes of the clip, so an empty-looking grid can
+            // be told from a grid scrolled away from its notes.
+            model.pianoRollClipSnapshot(0, added.clipId, 4.0)?.use { snap ->
+                val ns = snap.notes
+                println("piano roll snapshot: ready=${snap.isReady} err='${snap.error}' " +
+                    "notes=${ns.size} pitch=${snap.minNote}..${snap.maxNote} dur=${snap.durationSeconds}s")
+                ns.take(5).forEach { n ->
+                    println("   note ${n.note} @ ${n.startSeconds}s for ${n.durationSeconds}s vel=${n.velocity}")
+                }
+                if (ns.isNotEmpty())
+                    println("   start range ${ns.minOf { it.startSeconds }}..${ns.maxOf { it.startSeconds }}s")
+            }
+            java.awt.EventQueue.invokeAndWait { }
+        }
+        if (view == "graph" || view == "instance" || view == "vmidi") {
+            val pluginHost = model.sequencer.engine.pluginHost
+            val entry = (0 until pluginHost.catalogEntryCount.toInt())
+                .mapNotNull { pluginHost.getCatalogEntry(it.toUInt()) }
+                .sortedBy { if (it.format == "AU") 0 else 1 }
+                .firstOrNull()
+            if (entry != null) {
+                var done = false
+                model.createPluginInstance(entry.format, entry.pluginId, -1) { done = true }
+                val started = System.currentTimeMillis()
+                while (!done && System.currentTimeMillis() - started < 30_000) Thread.sleep(50)
+                java.awt.EventQueue.invokeAndWait { }
+            }
+            if (view == "graph") {
+                // Deliberately does NOT convert the track to the editor graph: opening
+                // the editor has to do that itself, exactly as uapmd-app does. Converting
+                // here would hide the case where the window opens on the simple chain and
+                // draws every node unconnected.
+                graphTrack = (0 until model.trackCount.toInt()).firstOrNull { t ->
+                    model.getTrackGraphNodes(t).nodes.any { it.instanceId >= 0 }
+                } ?: 0
+                println("graph snapshot: track $graphTrack, " +
+                    "${model.getTrackGraphConnections(graphTrack).connections.size} connection(s) before opening")
+            }
+        }
+
+        val scene = ImageComposeScene(width = width, height = height, density = Density(density))
+        try {
+            scene.setContent {
+                // -Duapmd.cmp.snapshotTheme=light renders the light scheme.
+                val light = System.getProperty("uapmd.cmp.snapshotTheme") == "light"
+                UapmdTheme(darkTheme = !light) {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        val host = remember { sceneHost }
+                        host.refresh()
+                        // -Duapmd.cmp.snapshotView picks the view: "selector" for the
+                        // Plugin Selector, "graph" for a track's graph editor, the
+                        // timeline otherwise.
+                        when (view) {
+                            "selector" -> PluginSelector(host)
+                            "pluginlist" -> {
+                                host.refreshCatalog()
+                                PluginList(
+                                    host.catalog, null, {},
+                                    initialGroupMode = PluginGroupMode.entries.firstOrNull {
+                                        it.name == System.getProperty("uapmd.cmp.snapshotGroup")
+                                    } ?: PluginGroupMode.Format
+                                )
+                            }
+                            "toolbar" -> Toolbar(host, {}, {}, {}, {}, {}, {}, {}, {})
+                            "devices" -> DeviceSettings(host)
+                            "mixer" -> Mixer(host, rememberFloatingWindowManager())
+                            "vmidi" -> VirtualMidiDevicesWindow(host, rememberFloatingWindowManager())
+                            "augene2" -> host.augene2?.let { Augene2Window(it) }
+                            "jsfx" -> host.jsfxResources?.let {
+                                remember { it.loadFromFormat() }
+                                JsfxSettingsWindow(it)
+                            }
+                            "steps" -> StepSequencerEditor(host, 0, stepClip)
+                            "graph" -> TrackGraphEditor(host, graphTrack)
+                            "trackdetails" -> SequenceEditor(host, rememberFloatingWindowManager(), graphTrack)
+                            "pianoroll" -> PianoRollEditor(
+                                host, 0, pianoRollClip,
+                                initialScrollSeconds =
+                                    System.getProperty("uapmd.cmp.rollScrollSeconds")?.toFloatOrNull() ?: 0f
                             )
+                            "instance" -> host.trackInstances.flatten().firstOrNull()
+                                ?.let { InstanceDetails(host, it) }
+                                ?: Timeline(host, rememberFloatingWindowManager())
+                            else -> Timeline(host, rememberFloatingWindowManager())
                         }
-                        "toolbar" -> Toolbar(host, {}, {}, {}, {}, {}, {}, {}, {})
-                        "devices" -> DeviceSettings(host)
-                        "vmidi" -> VirtualMidiDevicesWindow(host, rememberFloatingWindowManager())
-                        "augene2" -> host.augene2?.let { Augene2Window(it) }
-                        "jsfx" -> host.jsfxResources?.let {
-                            remember { it.loadFromFormat() }
-                            JsfxSettingsWindow(it)
-                        }
-                        "steps" -> StepSequencerEditor(host, 0, stepClip)
-                        "graph" -> TrackGraphEditor(host, graphTrack)
-                        "trackdetails" -> SequenceEditor(host, rememberFloatingWindowManager(), graphTrack)
-                        "pianoroll" -> PianoRollEditor(
-                            host, 0, pianoRollClip,
-                            initialScrollSeconds =
-                                System.getProperty("uapmd.cmp.rollScrollSeconds")?.toFloatOrNull() ?: 0f
-                        )
-                        "instance" -> host.trackInstances.flatten().firstOrNull()
-                            ?.let { InstanceDetails(host, it) }
-                            ?: Timeline(host, rememberFloatingWindowManager())
-                        else -> Timeline(host, rememberFloatingWindowManager())
                     }
                 }
             }
+            // Three passes, not one: anything sized from a first measure pass - the piano
+            // roll's scrollbar thumbs, which need the viewport and content sizes the
+            // scrolling container only reports once measured - is missing from frame one,
+            // and a snapshot that drops it does not show what the app shows.
+            var now = 0L
+            repeat(2) { now += 16_000_000L; scene.render(now) }
+            val image = scene.render(now + 16_000_000L)
+            val data = image.encodeToData(EncodedImageFormat.PNG)
+                ?: error("failed to encode the snapshot")
+            File(out).absoluteFile.parentFile.mkdirs()
+            File(out).writeBytes(data.bytes)
+            check("wrote $out (${width}x$height @ ${density}x)", File(out).length() > 0)
+        } finally {
+            scene.close()
+            java.awt.EventQueue.invokeAndWait { }
         }
-        // Three passes, not one: anything sized from a first measure pass - the piano
-        // roll's scrollbar thumbs, which need the viewport and content sizes the
-        // scrolling container only reports once measured - is missing from frame one,
-        // and a snapshot that drops it does not show what the app shows.
-        var now = 0L
-        repeat(2) { now += 16_000_000L; scene.render(now) }
-        val image = scene.render(now + 16_000_000L)
-        val data = image.encodeToData(EncodedImageFormat.PNG)
-            ?: error("failed to encode the snapshot")
-        File(out).absoluteFile.parentFile.mkdirs()
-        File(out).writeBytes(data.bytes)
-        check("wrote $out (${width}x$height @ ${density}x)", File(out).length() > 0)
     } finally {
-        scene.close()
-        java.awt.EventQueue.invokeAndWait { }
+        sceneHost.shutdown()
     }
 }
