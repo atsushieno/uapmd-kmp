@@ -173,6 +173,45 @@ jobs:
       shell: bash
       run: ./gradlew ${{ matrix.gradle_tasks }}
 
+    - name: build Android release bundle
+      if: matrix.name == 'android' && github.event_name == 'workflow_dispatch'
+      working-directory: kotlin
+      run: ./gradlew :uapmd-cmp:bundleRelease
+
+    - name: sign Android release bundle
+      if: matrix.name == 'android' && github.event_name == 'workflow_dispatch'
+      shell: bash
+      env:
+        SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+        SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        SIGNING_KEY_STORE_PASSWORD: ${{ secrets.SIGNING_KEY_STORE_PASSWORD }}
+        SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+      run: |
+        : "${SIGNING_KEY_BASE64:?Set the SIGNING_KEY_BASE64 Actions secret}"
+        : "${SIGNING_KEY_ALIAS:?Set the SIGNING_KEY_ALIAS Actions secret}"
+        : "${SIGNING_KEY_STORE_PASSWORD:?Set the SIGNING_KEY_STORE_PASSWORD Actions secret}"
+        export SIGNING_KEY_PASSWORD="${SIGNING_KEY_PASSWORD:-$SIGNING_KEY_STORE_PASSWORD}"
+
+        keystore=$(mktemp "${RUNNER_TEMP}/uapmd-upload-key.XXXXXX")
+        trap 'rm -f "$keystore"' EXIT
+        printf '%s' "$SIGNING_KEY_BASE64" | openssl base64 -d -A > "$keystore"
+
+        bundle_dir=kotlin/uapmd-cmp/build/outputs/bundle/release
+        signed_bundle="$bundle_dir/uapmd-cmp-release-signed.aab"
+        jarsigner -keystore "$keystore" \
+          -storepass:env SIGNING_KEY_STORE_PASSWORD -keypass:env SIGNING_KEY_PASSWORD \
+          -signedjar "$signed_bundle" "$bundle_dir/uapmd-cmp-release.aab" "$SIGNING_KEY_ALIAS"
+        jarsigner -verify "$signed_bundle"
+
+    # The release job collects all uapmd-kmp-* artifacts as GitHub release assets.
+    - name: upload signed Android bundle
+      if: matrix.name == 'android' && github.event_name == 'workflow_dispatch'
+      uses: actions/upload-artifact@v4
+      with:
+        name: uapmd-kmp-android-aab
+        path: kotlin/uapmd-cmp/build/outputs/bundle/release/uapmd-cmp-release-signed.aab
+        if-no-files-found: error
+
     - name: upload build failure logs
       if: failure()
       uses: actions/upload-artifact@v4
