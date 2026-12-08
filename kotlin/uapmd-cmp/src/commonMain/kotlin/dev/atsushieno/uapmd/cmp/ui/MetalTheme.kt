@@ -1,22 +1,28 @@
 package dev.atsushieno.uapmd.cmp.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonElevation
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -24,6 +30,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 /**
@@ -141,9 +150,10 @@ fun metalButtonColors(
 }
 
 /**
- * Material 3 [Button] with a bevelled metal edge: lit along the top, shaded along
- * the bottom, flipped while pressed. The bevel is derived from the face colour, so
- * coloured states (record, loop, engine on/off) bevel the same way.
+ * Material 3 button with an anodized metal face, after uapmd-app's metalButton:
+ * a two-half gradient lit from above, a bevelled edge, and both flipped while
+ * pressed. Built on [Surface] like [Button], so the face stays inside the shape
+ * rather than filling the larger touch target. Derived from the face colour.
  */
 @Composable
 fun MetalButton(
@@ -152,10 +162,6 @@ fun MetalButton(
     enabled: Boolean = true,
     shape: Shape = MaterialTheme.shapes.small,
     colors: ButtonColors = metalButtonColors(),
-    elevation: ButtonElevation? = ButtonDefaults.buttonElevation(
-        defaultElevation = 1.dp, pressedElevation = 0.dp, focusedElevation = 1.dp,
-        hoveredElevation = 2.dp, disabledElevation = 0.dp
-    ),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
@@ -167,6 +173,36 @@ fun MetalButton(
     val lit = lerp(face, Color.White, 0.45f).copy(alpha = alpha)
     val shade = lerp(face, Color.Black, 0.55f).copy(alpha = alpha)
     val bevel = Brush.verticalGradient(if (pressed) listOf(shade, lit) else listOf(lit, shade))
-    Button(onClick, modifier, enabled, shape, colors, elevation, BorderStroke(1.dp, bevel),
-        contentPadding, source, content)
+    Surface(
+        onClick = onClick,
+        modifier = modifier.semantics { role = Role.Button },
+        enabled = enabled,
+        shape = shape,
+        color = face,
+        contentColor = if (enabled) colors.contentColor else colors.disabledContentColor,
+        shadowElevation = if (enabled && !pressed) 1.dp else 0.dp,
+        border = BorderStroke(1.dp, bevel),
+        interactionSource = source,
+    ) {
+        ProvideTextStyle(MaterialTheme.typography.labelLarge) {
+            Row(
+                Modifier.then(if (enabled) Modifier.background(metalFace(face, pressed)) else Modifier)
+                    .defaultMinSize(ButtonDefaults.MinWidth, ButtonDefaults.MinHeight)
+                    .padding(contentPadding),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                content = content
+            )
+        }
+    }
 }
+
+/** uapmd-app's face gradient, softened: a lit upper half over a darker lower half. */
+private fun metalFace(face: Color, pressed: Boolean): Brush = Brush.verticalGradient(
+    *if (pressed) arrayOf(
+        0f to lerp(face, Color.Black, 0.22f), 0.5f to lerp(face, Color.Black, 0.08f), 1f to face
+    ) else arrayOf(
+        0f to lerp(face, Color.White, 0.22f), 0.5f to face,
+        0.5f to lerp(face, Color.Black, 0.10f), 1f to lerp(face, Color.White, 0.03f)
+    )
+)
