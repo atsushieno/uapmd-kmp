@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -212,7 +211,7 @@ fun PluginList(
         ) {
             Text("Group by:", style = MaterialTheme.typography.bodySmall)
             Box {
-                Button(onClick = { groupMenu = true }) { Text(groupMode.label) }
+                MetalButton(onClick = { groupMenu = true }) { Text(groupMode.label) }
                 DropdownMenu(expanded = groupMenu, onDismissRequest = { groupMenu = false }) {
                     PluginGroupMode.entries.forEach { mode ->
                         DropdownMenuItem(text = { Text(mode.label) }, onClick = {
@@ -231,13 +230,13 @@ fun PluginList(
                     tooltip = { PlainTooltip { Text("Toggle sort order by name") } },
                     state = rememberTooltipState()
                 ) {
-                    Button(onClick = { groupDescending = !groupDescending }) { Text(if (groupDescending) "Z-A" else "A-Z") }
+                    MetalButton(onClick = { groupDescending = !groupDescending }) { Text(if (groupDescending) "Z-A" else "A-Z") }
                 }
-                Button(onClick = {
+                MetalButton(onClick = {
                     if (searching) searchCollapsedGroups = emptySet()
                     else expandedGroups[groupMode] = groups.mapTo(mutableSetOf()) { it.key }
                 }) { Text("Expand All") }
-                Button(onClick = {
+                MetalButton(onClick = {
                     if (searching) searchCollapsedGroups = groups.mapTo(mutableSetOf()) { it.key }
                     else expandedGroups[groupMode] = emptySet()
                 }) { Text("Collapse All") }

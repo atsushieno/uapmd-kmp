@@ -19,7 +19,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -202,7 +201,7 @@ private fun TrackPropertiesSection(host: UapmdHost, trackIndex: Int) {
             }
         }
         Text("Color", style = MaterialTheme.typography.bodySmall)
-        Button(
+        MetalButton(
             onClick = { apply(properties.copy(color = null)) },
             enabled = properties.color != null,
             contentPadding = CompactPadding
@@ -213,7 +212,7 @@ private fun TrackPropertiesSection(host: UapmdHost, trackIndex: Int) {
     // ── Path: an organizational string, edited in a modal as uapmd-app does
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         var editing by remember { mutableStateOf(false) }
-        Button(onClick = { editing = true }, contentPadding = CompactPadding) {
+        MetalButton(onClick = { editing = true }, contentPadding = CompactPadding) {
             Text("Edit Path…", style = MaterialTheme.typography.labelSmall)
         }
         Text(properties.path.ifEmpty { "(no path)" }, style = MaterialTheme.typography.bodySmall)
@@ -312,8 +311,8 @@ private fun TrackColorPicker(initial: Color, onApply: (UInt) -> Unit, onCancel: 
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onApply(rgb) }, contentPadding = CompactPadding) { Text("Apply") }
-            TextButton(onClick = onCancel) { Text("Cancel") }
+            MetalButton(onClick = { onApply(rgb) }, contentPadding = CompactPadding) { Text("Apply") }
+            MetalButton(onClick = onCancel) { Text("Cancel") }
         }
     }
 }
@@ -387,7 +386,7 @@ private fun ClipRow(
         Box(Modifier.width(AnchorWidth).padding(horizontal = 4.dp)) {
             var open by remember { mutableStateOf(false) }
             val current = siblings.firstOrNull { it.referenceId == clip.anchorReferenceId }
-            Button(onClick = { open = true }, contentPadding = CompactPadding) {
+            MetalButton(onClick = { open = true }, contentPadding = CompactPadding) {
                 Text(
                     if (clip.anchorReferenceId.isEmpty()) "Track"
                     else current?.name?.ifEmpty { current.referenceId } ?: clip.anchorReferenceId,
@@ -414,7 +413,7 @@ private fun ClipRow(
         // ── Origin: measure the offset from the anchor's start or its end
         Box(Modifier.width(OriginWidth).padding(horizontal = 4.dp)) {
             var open by remember { mutableStateOf(false) }
-            Button(
+            MetalButton(
                 onClick = { open = true },
                 enabled = clip.anchorReferenceId.isNotEmpty(),
                 contentPadding = CompactPadding
@@ -457,7 +456,7 @@ private fun ClipRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Button(
+            MetalButton(
                 onClick = {
                     scope.launch {
                         host.pickForClip(clip.clipType)?.let {
@@ -478,7 +477,7 @@ private fun ClipRow(
 
         // ── Delete
         Box(Modifier.width(DeleteWidth).padding(horizontal = 4.dp)) {
-            Button(
+            MetalButton(
                 onClick = {
                     listOf("pianoroll", "dump", "events", "clipprops").forEach {
                         windows.close("$it:$trackIndex:${clip.clipId}")

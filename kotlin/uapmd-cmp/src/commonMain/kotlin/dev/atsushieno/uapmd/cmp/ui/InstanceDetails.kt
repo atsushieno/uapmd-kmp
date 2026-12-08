@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -125,19 +124,19 @@ fun InstanceDetails(host: UapmdHost, inst: TrackInstance) {
             // same control, so there is never a "Hide" to press for a UI that
             // was never shown.
             val uiVisible = host.isPluginUiVisible(inst.instanceId)
-            Button(
+            MetalButton(
                 onClick = {
                     if (uiVisible) host.hidePluginUi(inst.instanceId)
                     else host.showPluginUi(inst.instanceId)
                 },
                 enabled = instance.hasUiSupport
             ) { Text(if (uiVisible) "Hide UI" else "Show UI") }
-            Button(onClick = { host.removeInstance(inst.instanceId) }) { Text("Delete") }
+            MetalButton(onClick = { host.removeInstance(inst.instanceId) }) { Text("Delete") }
         }
 
         // uapmd-app keeps plug-in state save/load next to the UI buttons.
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = {
+            MetalButton(onClick = {
                 scope.launch {
                     // uapmd-app's default name: MainWindow::savePluginState.
                     val defaultName = "${inst.displayName}.${inst.formatName}.state".replace(' ', '_')
@@ -146,7 +145,7 @@ fun InstanceDetails(host: UapmdHost, inst: TrackInstance) {
                     }
                 }
             }) { Text("Save State") }
-            Button(onClick = {
+            MetalButton(onClick = {
                 scope.launch {
                     host.pickDocumentToOpen(DocumentFilters.pluginState)?.let { handle ->
                         stateStatus = host.loadPluginState(inst.instanceId, handle)
@@ -157,7 +156,7 @@ fun InstanceDetails(host: UapmdHost, inst: TrackInstance) {
 
             Text("UMP Group", style = MaterialTheme.typography.bodySmall)
             androidx.compose.foundation.layout.Box {
-                Button(onClick = { groupMenu = true }) {
+                MetalButton(onClick = { groupMenu = true }) {
                     Text("${host.model.getInstanceGroup(inst.instanceId)}")
                 }
                 DropdownMenu(expanded = groupMenu, onDismissRequest = { groupMenu = false }) {
@@ -212,7 +211,7 @@ fun InstanceDetails(host: UapmdHost, inst: TrackInstance) {
         // ── Presets ──────────────────────────────────────────────────────────
         if (presets.isNotEmpty()) {
             androidx.compose.foundation.layout.Box {
-                Button(onClick = { presetsOpen = true }) {
+                MetalButton(onClick = { presetsOpen = true }) {
                     Text(selectedPreset?.name ?: "Select preset… (${presets.size})")
                 }
                 DropdownMenu(expanded = presetsOpen, onDismissRequest = { presetsOpen = false }) {
@@ -283,7 +282,7 @@ private fun ParameterRow(
             Modifier.width(76.dp),
             style = MaterialTheme.typography.bodySmall
         )
-        Button(onClick = {
+        MetalButton(onClick = {
             liveValues[index] = meta.defaultPlainValue
             host.model.sequencer.engine.timeline.commands
                 .setPluginParameterValue(instanceId, index, meta.defaultPlainValue)

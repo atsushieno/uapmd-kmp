@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -51,7 +49,7 @@ internal fun PlatformMidiSettings(host: UapmdHost) {
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { portRefresh++ }) { Text("Refresh MIDI ports") }
+            MetalButton(onClick = { portRefresh++ }) { Text("Refresh MIDI ports") }
         }
         MidiConnectionSettings(engine, MidiPortDirection.Input, "MIDI Input Connections", inputs, tracks, host.projectRevision, portRefresh)
         MidiConnectionSettings(engine, MidiPortDirection.Output, "MIDI Output Connections", outputs, tracks, host.projectRevision, portRefresh)
@@ -118,7 +116,7 @@ private fun MidiConnectionSettings(
                     tracks[connection.trackId] ?: connection.trackId,
                     Modifier.weight(1f)
                 ) { replace(connection, connection.copy(trackId = it)) }
-                TextButton(onClick = { change(connection, connected = false) }) { Text("Disconnect") }
+                MetalButton(onClick = { change(connection, connected = false) }) { Text("Disconnect") }
             }
         }
     }
@@ -134,7 +132,7 @@ private fun MidiConnectionSettings(
     ) {
         MidiConnectionPicker(ports, ports[selectedPort] ?: "Select port", Modifier.weight(1f)) { portId = it }
         MidiConnectionPicker(tracks, tracks[selectedTrack] ?: "Select track", Modifier.weight(1f)) { trackId = it }
-        TextButton(
+        MetalButton(
             enabled = pending != null && pending !in connections,
             onClick = { if (pending != null && change(pending, connected = true)) trackId = null }
         ) { Text("Connect") }
@@ -148,7 +146,7 @@ private fun MidiConnectionSettings(
 private fun MidiConnectionPicker(options: Map<String, String>, label: String, modifier: Modifier, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
-        OutlinedButton(
+        MetalButton(
             onClick = { expanded = true },
             enabled = options.isNotEmpty(),
             modifier = Modifier.fillMaxWidth(),

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -75,7 +74,7 @@ fun MidiDumpWindow(host: UapmdHost, trackIndex: Int, clipId: Int) {
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace
                     )
-                    Button(onClick = {
+                    MetalButton(onClick = {
                         // Index is into the unfiltered list the engine holds.
                         val realIndex = result.events.indexOf(event)
                         status = if (host.model.removeUmpEventFromClip(trackIndex, clipId, realIndex))
@@ -112,7 +111,7 @@ private fun AppendRow(host: UapmdHost, trackIndex: Int, clipId: Int, onDone: (St
             label = { Text("UMP words (hex, space separated)") }, singleLine = true,
             modifier = Modifier.weight(1f)
         )
-        Button(onClick = {
+        MetalButton(onClick = {
             val parsed = words.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
                 .mapNotNull { it.removePrefix("0x").toUIntOrNull(16) }
             val t = tick.toLongOrNull()

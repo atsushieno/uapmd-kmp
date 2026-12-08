@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +49,7 @@ fun ExporterWindow(host: UapmdHost) {
                 value = outputPath, onValueChange = { outputPath = it; outputHandle = null },
                 label = { Text("Output file") }, singleLine = true, modifier = Modifier.weight(1f)
             )
-            Button(onClick = {
+            MetalButton(onClick = {
                 scope.launch {
                     host.pickDocumentToSave("render.wav", DocumentFilters.renderOutput)?.let {
                         outputPath = it.label
@@ -81,7 +80,7 @@ fun ExporterWindow(host: UapmdHost) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(
+            MetalButton(
                 onClick = {
                     host.startRender(
                         outputPath = outputPath,
@@ -95,7 +94,7 @@ fun ExporterWindow(host: UapmdHost) {
                 enabled = outputPath.isNotBlank() && !host.isRendering
             ) { Text(if (host.isRendering) "Rendering…" else "Render") }
 
-            Button(onClick = { host.cancelRender() }, enabled = host.isRendering) { Text("Cancel") }
+            MetalButton(onClick = { host.cancelRender() }, enabled = host.isRendering) { Text("Cancel") }
         }
 
         if (host.isRendering) {

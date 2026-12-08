@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -16,7 +15,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,7 +77,7 @@ fun AudioImportWindow(host: UapmdHost, onClose: () -> Unit) {
 
         Text("Backend", style = MaterialTheme.typography.labelSmall)
         Box {
-            Button(onClick = { separatorMenu = true }, enabled = !status.running) { Text(separator.name) }
+            MetalButton(onClick = { separatorMenu = true }, enabled = !status.running) { Text(separator.name) }
             DropdownMenu(expanded = separatorMenu, onDismissRequest = { separatorMenu = false }) {
                 separators.forEachIndexed { index, info ->
                     DropdownMenuItem(
@@ -99,7 +97,7 @@ fun AudioImportWindow(host: UapmdHost, onClose: () -> Unit) {
                 enabled = !status.running,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(
+            MetalButton(
                 onClick = { scope.launch { host.pickFileToRead(DocumentFilters.splitAudioSource)?.let { audioPath = it } } },
                 enabled = !status.running
             ) { Text("Browse…") }
@@ -115,7 +113,7 @@ fun AudioImportWindow(host: UapmdHost, onClose: () -> Unit) {
                     enabled = !status.running,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(
+                MetalButton(
                     onClick = {
                         scope.launch {
                             host.pickFileToRead(
@@ -149,7 +147,7 @@ fun AudioImportWindow(host: UapmdHost, onClose: () -> Unit) {
             Modifier.fillMaxWidth().padding(top = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(
+            MetalButton(
                 onClick = {
                     host.importSplitAudioTracks(
                         separatorId = separator.id,
@@ -165,9 +163,9 @@ fun AudioImportWindow(host: UapmdHost, onClose: () -> Unit) {
             ) { Text("Import") }
 
             if (status.running) {
-                Button(onClick = { host.cancelStemImport() }) { Text("Cancel") }
+                MetalButton(onClick = { host.cancelStemImport() }) { Text("Cancel") }
             } else {
-                TextButton(onClick = { host.resetStemImportStatus(); onClose() }) { Text("Close") }
+                MetalButton(onClick = { host.resetStemImportStatus(); onClose() }) { Text("Close") }
             }
         }
     }

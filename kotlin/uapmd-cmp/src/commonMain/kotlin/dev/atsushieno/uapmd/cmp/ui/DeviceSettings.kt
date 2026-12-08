@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -83,7 +82,7 @@ fun DeviceSettings(host: UapmdHost) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Sample rate", Modifier.width(96.dp), style = MaterialTheme.typography.bodySmall)
             androidx.compose.foundation.layout.Box {
-                Button(onClick = { srMenu = true }) { Text("$sampleRate") }
+                MetalButton(onClick = { srMenu = true }) { Text("$sampleRate") }
                 DropdownMenu(expanded = srMenu, onDismissRequest = { srMenu = false }) {
                     SampleRates.forEach { r ->
                         DropdownMenuItem(text = { Text("$r") }, onClick = { srMenu = false; apply(rate = r) })
@@ -95,7 +94,7 @@ fun DeviceSettings(host: UapmdHost) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Buffer size", Modifier.width(96.dp), style = MaterialTheme.typography.bodySmall)
             androidx.compose.foundation.layout.Box {
-                Button(onClick = { bsMenu = true }, enabled = !autoBuffer) { Text("${host.audioBufferSize}") }
+                MetalButton(onClick = { bsMenu = true }, enabled = !autoBuffer) { Text("${host.audioBufferSize}") }
                 DropdownMenu(expanded = bsMenu, onDismissRequest = { bsMenu = false }) {
                     BufferSizes.forEach { b ->
                         DropdownMenuItem(text = { Text("$b") }, onClick = { bsMenu = false; apply(bufferSize = b) })
@@ -164,7 +163,7 @@ private fun AudioWorkerSettings(host: UapmdHost) {
             state = rememberTooltipState()
         ) {
             androidx.compose.foundation.layout.Box {
-                Button(onClick = { menu = true }) { Text(label(workerCount)) }
+                MetalButton(onClick = { menu = true }) { Text(label(workerCount)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     choices.forEach { count ->
                         DropdownMenuItem(text = { Text(label(count)) }, onClick = {
@@ -214,7 +213,7 @@ private fun DevicePicker(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, Modifier.width(96.dp), style = MaterialTheme.typography.bodySmall)
         androidx.compose.foundation.layout.Box {
-            Button(onClick = { setExpanded(true) }) {
+            MetalButton(onClick = { setExpanded(true) }) {
                 Text(
                     when (selectedIndex) {
                         SystemDefaultAudioDevice -> "System Default"

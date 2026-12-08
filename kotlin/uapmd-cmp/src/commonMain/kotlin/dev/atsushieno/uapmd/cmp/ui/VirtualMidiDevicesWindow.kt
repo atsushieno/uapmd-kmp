@@ -60,11 +60,11 @@ fun VirtualMidiDevicesWindow(host: UapmdHost, windows: FloatingWindowManager) {
             style = MaterialTheme.typography.labelSmall
         )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-            Button(onClick = {
+            MetalButton(onClick = {
                 rows.filter { !it.instantiating && it.supported && !it.running }
                     .forEach { host.enableVirtualMidiDevice(it.instanceId, nameOf(it)) }
             }) { Text("Enable All") }
-            Button(onClick = {
+            MetalButton(onClick = {
                 rows.filter { !it.instantiating && it.running }
                     .forEach { host.disableVirtualMidiDevice(it.instanceId) }
             }) { Text("Disable All") }
@@ -120,7 +120,7 @@ fun VirtualMidiDevicesWindow(host: UapmdHost, windows: FloatingWindowManager) {
                                 textStyle = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.weight(1f)
                             )
-                            Button(
+                            MetalButton(
                                 enabled = !row.instantiating,
                                 onClick = {
                                     if (row.running) host.disableVirtualMidiDevice(row.instanceId)
@@ -131,10 +131,10 @@ fun VirtualMidiDevicesWindow(host: UapmdHost, windows: FloatingWindowManager) {
                             ) { Text(if (row.running) "Disable" else "Enable") }
                         }
                     }
-                    Button(
+                    MetalButton(
                         onClick = {
                             val instance = instances.firstOrNull { it.second.instanceId == row.instanceId }?.second
-                                ?: return@Button
+                                ?: return@MetalButton
                             val key = detailsWindowKey(row.instanceId)
                             if (windows.isOpen(key)) windows.close(key)
                             else windows.open(

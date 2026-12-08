@@ -9,18 +9,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
@@ -73,7 +70,7 @@ fun JsfxSettingsWindow(resources: JsfxResources) {
             )
         }
 
-        Button(
+        MetalButton(
             enabled = idle && canCopy,
             onClick = { resources.beginFileImport() },
             modifier = Modifier.padding(vertical = 4.dp)
@@ -93,7 +90,7 @@ fun JsfxSettingsWindow(resources: JsfxResources) {
             // content is copied here and re-copied whenever it changes. Calling that
             // "adding a folder to search" would describe something the platform
             // cannot do.
-            Button(enabled = idle && provider != null, onClick = { resources.beginFolderPick() }) {
+            MetalButton(enabled = idle && provider != null, onClick = { resources.beginFolderPick() }) {
                 Text(if (foldersArePlaces) "Add a folder to search..." else "Import JSFX from a folder...")
             }
             HelpMarker(
@@ -111,7 +108,7 @@ fun JsfxSettingsWindow(resources: JsfxResources) {
                         else "")
             )
             if (resources.registeredFolders.isNotEmpty())
-                OutlinedButton(enabled = idle, onClick = { resources.syncRegisteredFolders() }) {
+                MetalButton(enabled = idle, onClick = { resources.syncRegisteredFolders() }) {
                     Text("Re-read registered folders")
                 }
         }
@@ -124,7 +121,7 @@ fun JsfxSettingsWindow(resources: JsfxResources) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                TextButton(onClick = { resources.removeRegisteredFolder(folder.token) }) { Text("Remove") }
+                MetalButton(onClick = { resources.removeRegisteredFolder(folder.token) }) { Text("Remove") }
             }
         }
 
@@ -148,7 +145,7 @@ fun JsfxSettingsWindow(resources: JsfxResources) {
         resources.searchPaths.forEachIndexed { i, path ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("•  $path", style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { resources.removeSearchPath(i) }) { Text("Remove") }
+                MetalButton(onClick = { resources.removeSearchPath(i) }) { Text("Remove") }
             }
         }
 
@@ -157,7 +154,7 @@ fun JsfxSettingsWindow(resources: JsfxResources) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             var menu by remember { mutableStateOf(false) }
             Box {
-                Button(onClick = { menu = true }) {
+                MetalButton(onClick = { menu = true }) {
                     Text(duplicateListingLabels.first { it.first == resources.duplicateListing }.second)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

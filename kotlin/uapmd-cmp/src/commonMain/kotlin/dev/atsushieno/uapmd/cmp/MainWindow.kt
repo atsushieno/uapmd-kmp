@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
@@ -44,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.atsushieno.uapmd.cmp.ui.FloatingWindowLayer
+import dev.atsushieno.uapmd.cmp.ui.MetalButton
 import dev.atsushieno.uapmd.cmp.ui.UapmdTheme
 import dev.atsushieno.uapmd.cmp.ui.closeDetailsWindowsExcept
 import dev.atsushieno.uapmd.cmp.ui.AddinManagerWindow
@@ -369,9 +369,9 @@ private fun UnsavedProjectDialog(onSave: () -> Unit, onDiscard: () -> Unit, onCa
 @Composable
 private fun BottomBar(host: UapmdHost, windows: dev.atsushieno.uapmd.cmp.ui.FloatingWindowManager) {
     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button(onClick = { host.addTrack() }) { Text("+") }
+        MetalButton(onClick = { host.addTrack() }) { Text("+") }
         Text("  ")
-        Button(onClick = {
+        MetalButton(onClick = {
             windows.toggle(MixerWindowKey, "Mixer", MixerWindowSize) { Mixer(host, windows) }
         }) { Text("Mixer") }
     }

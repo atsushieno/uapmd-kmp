@@ -8,11 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,9 +46,9 @@ fun Augene2Window(integration: Augene2Integration) {
 
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Button(enabled = !busy, onClick = { integration.importSources(compile = true) }) { Text("Import MMLs...") }
-            Button(enabled = !busy, onClick = { integration.importSources(compile = false) }) { Text("Import included MML...") }
-            Button(enabled = !busy, onClick = { integration.compile() }) { Text("Compile") }
+            MetalButton(enabled = !busy, onClick = { integration.importSources(compile = true) }) { Text("Import MMLs...") }
+            MetalButton(enabled = !busy, onClick = { integration.importSources(compile = false) }) { Text("Import included MML...") }
+            MetalButton(enabled = !busy, onClick = { integration.compile() }) { Text("Compile") }
         }
         // Saved preferences are kept, but synchronization stays inactive until
         // uapmd has an event-based filesystem watcher, so this is always off.
@@ -86,8 +84,8 @@ fun Augene2Window(integration: Augene2Integration) {
                     style = MaterialTheme.typography.labelSmall
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(enabled = !busy, onClick = { integration.relinkSource(source.path) }) { Text("Relink...") }
-                    OutlinedButton(enabled = !busy, onClick = { integration.removeSource(source.path) }) { Text("Remove") }
+                    MetalButton(enabled = !busy, onClick = { integration.relinkSource(source.path) }) { Text("Relink...") }
+                    MetalButton(enabled = !busy, onClick = { integration.removeSource(source.path) }) { Text("Remove") }
                 }
             }
         }

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -66,7 +65,7 @@ fun AudioEventListEditor(host: UapmdHost, trackIndex: Int, clipId: Int) {
                     Text(m.name.ifEmpty { "(unnamed)" }, Modifier.width(130.dp), style = MaterialTheme.typography.bodySmall)
                     Text("${m.clipPositionOffset}s", Modifier.width(80.dp), style = MaterialTheme.typography.bodySmall)
                     Text(m.markerId, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = {
+                    MetalButton(onClick = {
                         apply(events.markers.filter { it.markerId != m.markerId }, events.warps)
                     }) { Text("×") }
                 }
@@ -81,7 +80,7 @@ fun AudioEventListEditor(host: UapmdHost, trackIndex: Int, clipId: Int) {
                 singleLine = true, modifier = Modifier.weight(1f))
             OutlinedTextField(newOffset, { newOffset = it }, label = { Text("Offset (s)") },
                 singleLine = true, modifier = Modifier.width(104.dp))
-            Button(onClick = {
+            MetalButton(onClick = {
                 val off = newOffset.toDoubleOrNull()
                 if (off == null) status = "Offset must be a number."
                 else {
@@ -105,7 +104,7 @@ fun AudioEventListEditor(host: UapmdHost, trackIndex: Int, clipId: Int) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${w.clipPositionOffset}s", Modifier.width(90.dp), style = MaterialTheme.typography.bodySmall)
                     Text("×${w.speedRatio}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = { apply(events.markers, events.warps - w) }) { Text("×") }
+                    MetalButton(onClick = { apply(events.markers, events.warps - w) }) { Text("×") }
                 }
             }
         }
@@ -118,7 +117,7 @@ fun AudioEventListEditor(host: UapmdHost, trackIndex: Int, clipId: Int) {
                 singleLine = true, modifier = Modifier.width(104.dp))
             OutlinedTextField(newSpeed, { newSpeed = it }, label = { Text("Speed") },
                 singleLine = true, modifier = Modifier.width(96.dp))
-            Button(onClick = {
+            MetalButton(onClick = {
                 val off = newOffset.toDoubleOrNull()
                 val speed = newSpeed.toDoubleOrNull()
                 if (off == null || speed == null) status = "Offset and speed must be numbers."

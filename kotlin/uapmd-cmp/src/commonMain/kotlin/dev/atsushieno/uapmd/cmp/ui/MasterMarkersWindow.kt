@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -67,7 +66,7 @@ fun MasterMarkersWindow(host: UapmdHost) {
                     Text("${marker.clipPositionOffset}", Modifier.width(96.dp),
                         style = MaterialTheme.typography.bodySmall)
                     Text(marker.markerId, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = { apply(markers.filter { it.markerId != marker.markerId }) }) { Text("×") }
+                    MetalButton(onClick = { apply(markers.filter { it.markerId != marker.markerId }) }) { Text("×") }
                 }
             }
         }
@@ -82,7 +81,7 @@ fun MasterMarkersWindow(host: UapmdHost) {
                 singleLine = true, modifier = Modifier.weight(1f))
             OutlinedTextField(newOffset, { newOffset = it }, label = { Text("Offset (s)") },
                 singleLine = true, modifier = Modifier.width(110.dp))
-            Button(onClick = {
+            MetalButton(onClick = {
                 val offset = newOffset.toDoubleOrNull()
                 if (offset == null) {
                     status = "Offset must be a number."

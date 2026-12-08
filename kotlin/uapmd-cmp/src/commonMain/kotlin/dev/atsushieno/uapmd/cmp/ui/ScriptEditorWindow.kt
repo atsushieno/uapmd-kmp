@@ -8,14 +8,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,9 +48,9 @@ fun ScriptEditorWindow(host: UapmdHost) {
 
     Column(Modifier.fillMaxWidth().padding(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { host.runScript(script) }) { Text("Run") }
+            MetalButton(onClick = { host.runScript(script) }) { Text("Run") }
             Box {
-                TextButton(onClick = { presetMenu = true }) { Text("Presets") }
+                MetalButton(onClick = { presetMenu = true }) { Text("Presets") }
                 DropdownMenu(expanded = presetMenu, onDismissRequest = { presetMenu = false }) {
                     Presets.forEach { (name, code) ->
                         DropdownMenuItem(
@@ -62,7 +60,7 @@ fun ScriptEditorWindow(host: UapmdHost) {
                     }
                 }
             }
-            TextButton(onClick = { host.resetScriptRuntime() }) { Text("Reset runtime") }
+            MetalButton(onClick = { host.resetScriptRuntime() }) { Text("Reset runtime") }
         }
 
         OutlinedTextField(

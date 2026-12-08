@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -94,7 +93,7 @@ fun PluginSelector(host: UapmdHost, onInstantiated: () -> Unit = {}) {
     Column(Modifier.fillMaxWidth()) {
         // ── Scan controls ────────────────────────────────────────────────────
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Button(
+            MetalButton(
                 enabled = host.isScanning || !blockedByAudioEngine,
                 onClick = {
                 if (host.isScanning) host.cancelScan()
@@ -199,7 +198,7 @@ fun PluginSelector(host: UapmdHost, onInstantiated: () -> Unit = {}) {
 
         // ── Destination + instantiate ────────────────────────────────────────
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Button(
+            MetalButton(
                 onClick = {
                     selected?.let {
                         awaitingInstantiation = true
@@ -210,7 +209,7 @@ fun PluginSelector(host: UapmdHost, onInstantiated: () -> Unit = {}) {
             ) { Text(if (host.isInstantiating) "Instantiating…" else "Instantiate Plugin") }
 
             androidx.compose.foundation.layout.Box {
-                Button(onClick = { destinationOpen = true }) {
+                MetalButton(onClick = { destinationOpen = true }) {
                     Text(if (destinationTrack < 0) "New Track" else "Track $destinationTrack")
                 }
                 DropdownMenu(expanded = destinationOpen, onDismissRequest = { destinationOpen = false }) {
@@ -274,7 +273,7 @@ private fun BlockedBundles(host: UapmdHost) {
         Text("No blocked plugin bundles.", style = MaterialTheme.typography.bodySmall)
         return
     }
-    Button(onClick = { host.clearPluginBlocklist() }) { Text("Clear blocklist") }
+    MetalButton(onClick = { host.clearPluginBlocklist() }) { Text("Clear blocklist") }
     Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         Text("Format", Modifier.width(70.dp), style = MaterialTheme.typography.labelSmall)
         Text("Bundle", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
@@ -293,7 +292,7 @@ private fun BlockedBundles(host: UapmdHost) {
                 Text(entry.format, Modifier.width(70.dp), style = MaterialTheme.typography.bodySmall)
                 Text(entry.pluginId, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 Text(entry.reason, Modifier.weight(1.4f), style = MaterialTheme.typography.bodySmall)
-                Button(
+                MetalButton(
                     onClick = { host.unblockPlugin(entry.id) },
                     modifier = Modifier.width(88.dp)
                 ) { Text("Unblock", style = MaterialTheme.typography.labelSmall) }

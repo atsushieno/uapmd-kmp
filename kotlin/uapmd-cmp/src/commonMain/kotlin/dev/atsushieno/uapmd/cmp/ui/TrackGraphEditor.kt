@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -202,12 +201,12 @@ fun TrackGraphEditor(host: UapmdHost, trackIndex: Int) {
 
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Button(onClick = {
+            MetalButton(onClick = {
                 status = if (host.model.ensureTrackUsesEditorGraph(trackIndex)) null
                 else "Could not switch this track to the editor graph."
                 revision++
             }) { Text("Use Editor Graph") }
-            Button(onClick = {
+            MetalButton(onClick = {
                 status = if (host.model.revertTrackToSimpleGraph(trackIndex)) null
                 else "Could not revert to the simple graph."
                 revision++

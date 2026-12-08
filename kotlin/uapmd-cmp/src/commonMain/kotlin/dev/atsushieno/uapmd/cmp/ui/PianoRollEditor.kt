@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -314,7 +313,7 @@ fun PianoRollEditor(
             Text("Rows", style = MaterialTheme.typography.bodySmall)
             Slider(rowHeightDp, { rowHeightDp = it }, valueRange = 5f..22f, modifier = Modifier.width(90.dp))
             Box {
-                Button(onClick = { snapMenu = true }) { Text("Snap ${SnapOptions[snapIndex]}") }
+                MetalButton(onClick = { snapMenu = true }) { Text("Snap ${SnapOptions[snapIndex]}") }
                 DropdownMenu(expanded = snapMenu, onDismissRequest = { snapMenu = false }) {
                     SnapOptions.forEachIndexed { i, label ->
                         DropdownMenuItem(text = { Text(label) }, onClick = { snapIndex = i; snapMenu = false })
@@ -326,20 +325,20 @@ fun PianoRollEditor(
         // Clipboard row. These act on the selection through the session, which is
         // where the note clipboard lives, so they behave as uapmd-app's do.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Button(
+            MetalButton(
                 onClick = { act(PianoRollAction.Copy, what = "copy") },
                 enabled = selectedCount > 0
             ) { Text("Copy") }
-            Button(
+            MetalButton(
                 onClick = { act(PianoRollAction.Cut, what = "cut") },
                 enabled = selectedCount > 0
             ) { Text("Cut") }
-            Button(
+            MetalButton(
                 onClick = { act(PianoRollAction.Paste, host.playheadSeconds, what = "paste") },
                 enabled = (session?.clipboardCount ?: 0) > 0
             ) { Text("Paste") }
-            Button(onClick = { act(PianoRollAction.SelectAll, what = "select all") }) { Text("Select All") }
-            Button(
+            MetalButton(onClick = { act(PianoRollAction.SelectAll, what = "select all") }) { Text("Select All") }
+            MetalButton(
                 onClick = { act(PianoRollAction.Delete, what = "delete") },
                 enabled = selectedCount > 0
             ) { Text("Delete") }

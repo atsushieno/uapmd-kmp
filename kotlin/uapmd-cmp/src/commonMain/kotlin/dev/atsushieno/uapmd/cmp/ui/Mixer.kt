@@ -150,18 +150,18 @@ internal fun Mixer(host: UapmdHost, windows: FloatingWindowManager) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 val anyMuted = host.trackMutedFlags.any { it }
                 val anySolo = host.trackSoloFlags.any { it }
-                TextButton(onClick = { host.setAllTracksMuted(!anyMuted) }, enabled = tracks.isNotEmpty()) {
+                MetalButton(onClick = { host.setAllTracksMuted(!anyMuted) }, enabled = tracks.isNotEmpty()) {
                     Text(if (anyMuted) "Unmute all" else "Mute all")
                 }
-                TextButton(onClick = { host.setAllTracksSolo(!anySolo) }, enabled = tracks.isNotEmpty()) {
+                MetalButton(onClick = { host.setAllTracksSolo(!anySolo) }, enabled = tracks.isNotEmpty()) {
                     Text(if (anySolo) "Unsolo all" else "Solo all")
                 }
-                TextButton(onClick = {
+                MetalButton(onClick = {
                     strips = strips.mapValues { (_, strip) ->
                         strip.copy(buses = strip.buses.map { bus -> bus.copy(channels = bus.channels.map { Peak(it.db) }) })
                     }
                 }) { Text("Clear peaks") }
-                TextButton(onClick = {
+                MetalButton(onClick = {
                     windows.open("latencyMonitor", "Latency Monitor", DpSize(520.dp, 360.dp)) { MixerMonitor(host) }
                 }) { Text("Latency Monitor") }
             }
@@ -250,9 +250,9 @@ private fun MixerStrip(host: UapmdHost, track: MixerTrack, strip: Strip?, prefer
             .trackColorStrip(host.trackProperties(track.index)).padding(horizontal = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        FilledTonalButton(onClick = { select(busIndex) }, modifier = Modifier.fillMaxWidth(),
-            colors = if (selected) ButtonDefaults.filledTonalButtonColors(containerColor = colors.primaryContainer)
-                else ButtonDefaults.filledTonalButtonColors(), contentPadding = PaddingValues(horizontal = 4.dp)) {
+        MetalButton(onClick = { select(busIndex) }, modifier = Modifier.fillMaxWidth(),
+            colors = if (selected) metalButtonColors(containerColor = colors.primaryContainer)
+                else metalButtonColors(), contentPadding = PaddingValues(horizontal = 4.dp)) {
             Text(track.name, maxLines = 1)
         }
         Text(if (track.master) "Device output" else plugin.ifEmpty { " " }, maxLines = 1,
@@ -269,7 +269,7 @@ private fun MixerStrip(host: UapmdHost, track: MixerTrack, strip: Strip?, prefer
                     onValueChangeFinished = host::endMixerGesture, valueRange = -1f..1f)
                 val percent = (balance * 100).roundToInt()
                 val label = if (percent == 0) "0" else "${abs(percent)}${if (percent < 0) "L" else "R"}"
-                TextButton(onClick = { host.setTrackStereoBalance(track.index, busIndex, 0.0) },
+                MetalButton(onClick = { host.setTrackStereoBalance(track.index, busIndex, 0.0) },
                     modifier = Modifier.widthIn(min = 44.dp).semantics { contentDescription = "Center balance" },
                     contentPadding = PaddingValues(horizontal = 3.dp)) { Text(label) }
             }
@@ -310,14 +310,14 @@ private fun MixerStrip(host: UapmdHost, track: MixerTrack, strip: Strip?, prefer
         }
         Row(Modifier.height(48.dp).fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             if (available.size > 1) {
-                TextButton(onClick = { select(available[(available.indexOf(busIndex) + 1) % available.size]) },
+                MetalButton(onClick = { select(available[(available.indexOf(busIndex) + 1) % available.size]) },
                     contentPadding = PaddingValues(horizontal = 4.dp)) {
                     Text("${busIndex + 1}/${buses.size}")
                 }
             }
             if (overload != null) {
-                TextButton(onClick = { select(overload.first) }, contentPadding = PaddingValues(horizontal = 4.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = colors.error)) {
+                MetalButton(onClick = { select(overload.first) }, contentPadding = PaddingValues(horizontal = 4.dp),
+                    colors = metalButtonColors(contentColor = colors.error)) {
                     Text("! ${overload.second}")
                 }
             }
@@ -327,10 +327,10 @@ private fun MixerStrip(host: UapmdHost, track: MixerTrack, strip: Strip?, prefer
 
 @Composable
 private fun MixToggle(label: String, description: String, active: Boolean, tint: Color, modifier: Modifier, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, modifier = modifier.semantics { contentDescription = description },
+    MetalButton(onClick = onClick, modifier = modifier.semantics { contentDescription = description },
         contentPadding = PaddingValues(horizontal = 6.dp),
-        colors = if (active) ButtonDefaults.filledTonalButtonColors(containerColor = tint, contentColor = Color.White)
-            else ButtonDefaults.filledTonalButtonColors()) { Text(label) }
+        colors = if (active) metalButtonColors(containerColor = tint, contentColor = Color.White)
+            else metalButtonColors()) { Text(label) }
 }
 
 @Composable

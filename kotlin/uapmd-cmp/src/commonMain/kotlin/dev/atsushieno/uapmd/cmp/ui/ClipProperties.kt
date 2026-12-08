@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -63,20 +62,20 @@ fun ClipProperties(host: UapmdHost, trackIndex: Int, clipId: Int) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(name, { name = it }, label = { Text("Name") },
                 singleLine = true, modifier = Modifier.weight(1f))
-            Button(onClick = { report(host.setClipName(trackIndex, clipId, name), "name") }) { Text("Set") }
+            MetalButton(onClick = { report(host.setClipName(trackIndex, clipId, name), "name") }) { Text("Set") }
         }
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(position, { position = it }, label = { Text("Position (s)") },
                 singleLine = true, modifier = Modifier.width(130.dp))
-            Button(onClick = {
+            MetalButton(onClick = {
                 position.toDoubleOrNull()?.let { report(host.moveClip(trackIndex, clipId, it), "position") }
                     ?: run { status = "Position must be a number." }
             }) { Text("Move") }
 
             OutlinedTextField(duration, { duration = it }, label = { Text("Length (s)") },
                 singleLine = true, modifier = Modifier.width(130.dp))
-            Button(onClick = {
+            MetalButton(onClick = {
                 duration.toDoubleOrNull()?.let {
                     report(host.resizeClip(trackIndex, clipId, (it * sampleRate).toLong()), "length")
                 } ?: run { status = "Length must be a number." }
@@ -115,7 +114,7 @@ fun ClipProperties(host: UapmdHost, trackIndex: Int, clipId: Int) {
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall
                 )
-                Button(onClick = {
+                MetalButton(onClick = {
                     scope.launch {
                         host.pickForClip(clip.clipType)?.let { report(host.setClipFilepath(trackIndex, clipId, it), "file") }
                     }

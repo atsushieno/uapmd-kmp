@@ -32,8 +32,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PlainTooltip
@@ -95,7 +93,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import kotlin.math.pow
 import kotlin.math.log2
 import kotlin.math.max
@@ -537,13 +534,13 @@ fun Timeline(
             verticalArrangement = Arrangement.spacedBy(4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(onClick = {
+            MetalButton(onClick = {
                 // The bounds are per unit, so they move with the view; the laid-out
                 // zoom is re-clamped on the next composition.
                 timeUnit = if (timeUnit == TimeUnit.Seconds) TimeUnit.Beats else TimeUnit.Seconds
             }) { Text(if (timeUnit == TimeUnit.Seconds) "View: Seconds" else "View: Beats") }
             Box {
-                Button(onClick = { snapMenu = true }) { Text("Snap ${SnapOptions[snapIndex]}") }
+                MetalButton(onClick = { snapMenu = true }) { Text("Snap ${SnapOptions[snapIndex]}") }
                 DropdownMenu(expanded = snapMenu, onDismissRequest = { snapMenu = false }) {
                     SnapOptions.forEachIndexed { i, label ->
                         DropdownMenuItem(text = { Text(label) }, onClick = { snapIndex = i; snapMenu = false })
@@ -690,7 +687,7 @@ fun Timeline(
         ) {
             Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(notice.message, style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { editNotice = null; host.undo() }) { Text("Undo") }
+                MetalButton(onClick = { editNotice = null; host.undo() }) { Text("Undo") }
             }
         }
     }
@@ -1758,13 +1755,13 @@ private fun LegendToggleButton(
         tooltip = { PlainTooltip { Text(tooltip) } },
         state = rememberTooltipState()
     ) {
-        Button(
+        MetalButton(
             onClick = onClick,
             enabled = enabled,
             contentPadding = CompactButtonPadding,
             modifier = Modifier.size(CompactIconButtonSize),
-            colors = if (lit) ButtonDefaults.buttonColors(containerColor = litColor)
-            else ButtonDefaults.buttonColors()
+            colors = if (lit) metalButtonColors(containerColor = litColor)
+            else metalButtonColors()
         ) { Text(label, style = MaterialTheme.typography.labelSmall) }
     }
 }
@@ -1927,7 +1924,7 @@ private fun TrackLegend(
             }
 
             Box(Modifier.weight(1f)) {
-                Button(
+                MetalButton(
                     onClick = { if (instances.isEmpty()) openSelectorForTrack() else pluginMenu = true },
                     contentPadding = CompactButtonPadding,
                     modifier = Modifier.fillMaxWidth()
@@ -2083,7 +2080,7 @@ private fun MasterTrackLegend(host: UapmdHost, windows: FloatingWindowManager, t
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             // Takes what is left, as a track's does, so a long plug-in name cannot push M and S out.
             Box(Modifier.weight(1f)) {
-                Button(
+                MetalButton(
                     onClick = {
                         if (instances.isEmpty()) {
                             host.targetPluginDestination(MasterTrackIndex)

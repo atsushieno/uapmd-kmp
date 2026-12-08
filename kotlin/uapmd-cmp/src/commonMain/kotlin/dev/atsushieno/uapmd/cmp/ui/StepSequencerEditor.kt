@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -152,7 +151,7 @@ fun StepSequencerEditor(host: UapmdHost, trackIndex: Int, clipId: Int) {
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Note set", style = MaterialTheme.typography.labelSmall)
             Box(Modifier.padding(horizontal = 6.dp)) {
-                Button(onClick = { noteSetMenu = true }) {
+                MetalButton(onClick = { noteSetMenu = true }) {
                     Text(if (pattern.noteSet == NoteSet.GmDrums) "GM Drums" else "All Notes")
                 }
                 DropdownMenu(expanded = noteSetMenu, onDismissRequest = { noteSetMenu = false }) {
@@ -173,7 +172,7 @@ fun StepSequencerEditor(host: UapmdHost, trackIndex: Int, clipId: Int) {
             }
             Text("Division", style = MaterialTheme.typography.labelSmall)
             Box(Modifier.padding(horizontal = 6.dp)) {
-                Button(onClick = { divisionMenu = true }) {
+                MetalButton(onClick = { divisionMenu = true }) {
                     Text(StepSequencerModel.divisionLabel(pattern.divisionIndex))
                 }
                 DropdownMenu(expanded = divisionMenu, onDismissRequest = { divisionMenu = false }) {
@@ -383,7 +382,7 @@ fun StepSequencerEditor(host: UapmdHost, trackIndex: Int, clipId: Int) {
         ) {
             Text("Changes apply immediately", style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = { reload() }) { Text("Reload") }
+            MetalButton(onClick = { reload() }) { Text("Reload") }
             if (status.isNotEmpty())
                 Text(status, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error)
@@ -465,7 +464,7 @@ private fun NoteAttributeDialog(
                             modifier = Modifier.width(140.dp)
                         )
                         Box {
-                            TextButton(onClick = { attributeTypeMenu = true }) { Text("▾") }
+                            MetalButton(onClick = { attributeTypeMenu = true }) { Text("▾") }
                             DropdownMenu(
                                 expanded = attributeTypeMenu,
                                 onDismissRequest = { attributeTypeMenu = false }

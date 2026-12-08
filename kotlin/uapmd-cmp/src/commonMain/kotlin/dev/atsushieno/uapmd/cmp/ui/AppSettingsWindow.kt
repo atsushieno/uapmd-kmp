@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -129,7 +128,7 @@ private fun McpSettings(host: UapmdHost) {
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
+            MetalButton(onClick = {
                 if (host.mcpRunning) host.stopMcp()
                 else if (serverMode)
                     host.startMcpServer(

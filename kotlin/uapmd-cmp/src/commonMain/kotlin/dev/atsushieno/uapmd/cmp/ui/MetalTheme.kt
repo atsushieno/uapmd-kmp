@@ -1,12 +1,29 @@
 package dev.atsushieno.uapmd.cmp.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonElevation
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.dp
 
 /**
@@ -102,4 +119,54 @@ fun UapmdTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
         shapes = MetalShapes,
         content = content
     )
+}
+
+/**
+ * Button colours on a graphite (dark) or aluminium (light) face. A face given
+ * without a content colour gets dark or light text by its luminance, as
+ * uapmd-app's metalButton does.
+ */
+@Composable
+fun metalButtonColors(
+    containerColor: Color = Color.Unspecified,
+    contentColor: Color = Color.Unspecified,
+): ButtonColors {
+    val scheme = MaterialTheme.colorScheme
+    val face = containerColor.takeOrElse { scheme.secondaryContainer }
+    val text = contentColor.takeOrElse {
+        if (containerColor == Color.Unspecified) scheme.onSecondaryContainer
+        else if (face.luminance() > 0.5f) Color(0xFF15191E) else Color(0xFFF2F4F6)
+    }
+    return ButtonDefaults.buttonColors(containerColor = face, contentColor = text)
+}
+
+/**
+ * Material 3 [Button] with a bevelled metal edge: lit along the top, shaded along
+ * the bottom, flipped while pressed. The bevel is derived from the face colour, so
+ * coloured states (record, loop, engine on/off) bevel the same way.
+ */
+@Composable
+fun MetalButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = MaterialTheme.shapes.small,
+    colors: ButtonColors = metalButtonColors(),
+    elevation: ButtonElevation? = ButtonDefaults.buttonElevation(
+        defaultElevation = 1.dp, pressedElevation = 0.dp, focusedElevation = 1.dp,
+        hoveredElevation = 2.dp, disabledElevation = 0.dp
+    ),
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val face = if (enabled) colors.containerColor else colors.disabledContainerColor
+    val alpha = if (enabled) 1f else 0.35f
+    val lit = lerp(face, Color.White, 0.45f).copy(alpha = alpha)
+    val shade = lerp(face, Color.Black, 0.55f).copy(alpha = alpha)
+    val bevel = Brush.verticalGradient(if (pressed) listOf(shade, lit) else listOf(lit, shade))
+    Button(onClick, modifier, enabled, shape, colors, elevation, BorderStroke(1.dp, bevel),
+        contentPadding, source, content)
 }

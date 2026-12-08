@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -115,10 +113,10 @@ fun Toolbar(
                 },
                 state = rememberTooltipState()
             ) {
-                Button(
+                MetalButton(
                     onClick = { host.toggleAudioEngine() },
                     contentPadding = Compact,
-                    colors = ButtonDefaults.buttonColors(
+                    colors = metalButtonColors(
                         containerColor = if (host.isAudioEngineEnabled) EngineOn else EngineOff
                     )
                 ) {
@@ -144,7 +142,7 @@ fun Toolbar(
             }
 
             Box {
-                Button(onClick = { systemOpen = true }, contentPadding = Compact) { Text("System") }
+                MetalButton(onClick = { systemOpen = true }, contentPadding = Compact) { Text("System") }
                 DropdownMenu(expanded = systemOpen, onDismissRequest = { systemOpen = false }) {
                     val h = host.history
                     DropdownMenuItem(
@@ -200,7 +198,7 @@ fun Toolbar(
             }
 
             Box {
-                Button(onClick = { projectOpen = true }, contentPadding = Compact) { Text("Project") }
+                MetalButton(onClick = { projectOpen = true }, contentPadding = Compact) { Text("Project") }
                 DropdownMenu(expanded = projectOpen, onDismissRequest = { projectOpen = false }) {
                     DropdownMenuItem(text = { Text("New Project") }, onClick = {
                         projectOpen = false
@@ -256,7 +254,7 @@ fun Toolbar(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("UI: ", style = MaterialTheme.typography.labelMedium)
                 Box {
-                    Button(onClick = { scaleMenu = true }, contentPadding = Compact) { Text("×$uiScale") }
+                    MetalButton(onClick = { scaleMenu = true }, contentPadding = Compact) { Text("×$uiScale") }
                     DropdownMenu(expanded = scaleMenu, onDismissRequest = { scaleMenu = false }) {
                         listOf(0.5f, 0.8f, 1f, 1.2f, 1.5f, 2f, 4f).forEach { v ->
                             DropdownMenuItem(text = { Text("×$v") }, onClick = { onUiScaleChange(v); scaleMenu = false })
@@ -264,7 +262,7 @@ fun Toolbar(
                     }
                 }
             }
-            Button(onClick = onToggleTheme, contentPadding = Compact) { ThemeIcon(LocalContentColor.current, darkTheme) }
+            MetalButton(onClick = onToggleTheme, contentPadding = Compact) { ThemeIcon(LocalContentColor.current, darkTheme) }
         }
 
         // Row 2: Plugins, the transport, and the level meters.
@@ -275,22 +273,22 @@ fun Toolbar(
         ) {
             // No Scan button here: uapmd-app scans from inside the Plugin
             // Selector (PluginSelector.cpp:116), not the toolbar.
-            Button(onClick = onTogglePlugins, contentPadding = Compact) { Text("Plugins") }
+            MetalButton(onClick = onTogglePlugins, contentPadding = Compact) { Text("Plugins") }
 
             // Record first, then Play/Stop, as uapmd-app orders them: the
             // destructive button is not the one under the thumb.
-            Button(
+            MetalButton(
                 onClick = { recordStatus = host.toggleRecording() },
                 enabled = host.isAudioEngineEnabled,
                 contentPadding = Compact,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (host.isRecording) RecordActive else MaterialTheme.colorScheme.primary
+                colors = metalButtonColors(
+                    containerColor = if (host.isRecording) RecordActive else Color.Unspecified
                 )
             ) { RecordIcon(LocalContentColor.current) }
-            Button(onClick = { host.playOrStop() }, enabled = host.isAudioEngineEnabled, contentPadding = Compact) {
+            MetalButton(onClick = { host.playOrStop() }, enabled = host.isAudioEngineEnabled, contentPadding = Compact) {
                 if (host.isPlaying) StopIcon(LocalContentColor.current) else PlayIcon(LocalContentColor.current)
             }
-            Button(
+            MetalButton(
                 onClick = { host.pauseOrResume() },
                 enabled = host.isAudioEngineEnabled && host.isPlaying,
                 contentPadding = Compact
@@ -311,14 +309,14 @@ fun Toolbar(
                 },
                 state = rememberTooltipState()
             ) {
-                Button(
+                MetalButton(
                     onClick = {
                         if (host.hasLoopRegion) host.toggleLooping()
                         else host.tempoMap.barAt(host.playheadSeconds).let { (start, end) -> host.setLoop(start, end) }
                     },
                     contentPadding = Compact,
-                    colors = if (host.isLooping) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
-                        else ButtonDefaults.buttonColors()
+                    colors = if (host.isLooping) metalButtonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+                        else metalButtonColors()
                 ) { Text("Loop") }
             }
 
