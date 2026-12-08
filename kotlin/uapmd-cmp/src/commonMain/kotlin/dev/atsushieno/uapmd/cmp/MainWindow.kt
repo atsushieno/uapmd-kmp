@@ -13,7 +13,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,13 +38,13 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.atsushieno.uapmd.cmp.ui.FloatingWindowLayer
+import dev.atsushieno.uapmd.cmp.ui.UapmdTheme
 import dev.atsushieno.uapmd.cmp.ui.closeDetailsWindowsExcept
 import dev.atsushieno.uapmd.cmp.ui.AddinManagerWindow
 import dev.atsushieno.uapmd.cmp.ui.JsfxSettingsWindow
@@ -86,7 +85,7 @@ fun MainWindow() {
     val focus = remember { FocusRequester() }
     val dialogScope = rememberCoroutineScope()
 
-    MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
+    UapmdTheme(darkTheme) {
         // uapmd-app's Scale combo rescales the whole UI; overriding the density
         // is the Compose equivalent.
         CompositionLocalProvider(
