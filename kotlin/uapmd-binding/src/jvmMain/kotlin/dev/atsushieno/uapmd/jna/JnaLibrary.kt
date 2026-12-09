@@ -1571,6 +1571,8 @@ interface UapmdLibrary : Library {
     fun uapmd_engine_send_note_off(engine: Pointer?, instanceId: Int, note: Int)
     fun uapmd_engine_send_pitch_bend(engine: Pointer?, instanceId: Int, value: Float)
     fun uapmd_engine_send_channel_pressure(engine: Pointer?, instanceId: Int, pressure: Float)
+    fun uapmd_engine_send_per_note_pitch_bend(engine: Pointer?, instanceId: Int, note: Int, value: Float)
+    fun uapmd_engine_send_poly_pressure(engine: Pointer?, instanceId: Int, note: Int, pressure: Float)
     fun uapmd_engine_set_parameter_value(engine: Pointer?, instanceId: Int, index: Int, value: Double)
 
     fun uapmd_engine_get_input_spectrum(engine: Pointer?, outSpectrum: FloatArray, numBars: Int)

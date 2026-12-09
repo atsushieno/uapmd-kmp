@@ -239,6 +239,8 @@ class WasmJsSequencerEngine internal constructor(
     override fun sendNoteOff(instanceId: Int, note: Int)                 = wasmMod.uapmdEngineSendNoteOff(handle, instanceId, note)
     override fun sendPitchBend(instanceId: Int, value: Float)            = wasmMod.uapmdEngineSendPitchBend(handle, instanceId, value.toDouble())
     override fun sendChannelPressure(instanceId: Int, pressure: Float)   = wasmMod.uapmdEngineSendChannelPressure(handle, instanceId, pressure.toDouble())
+    override fun sendPerNotePitchBend(instanceId: Int, note: Int, value: Float) = wasmMod.uapmdEngineSendPerNotePitchBend(handle, instanceId, note, value.toDouble())
+    override fun sendPolyPressure(instanceId: Int, note: Int, pressure: Float) = wasmMod.uapmdEngineSendPolyPressure(handle, instanceId, note, pressure.toDouble())
     override fun setParameterValue(instanceId: Int, index: Int, value: Double) =
         wasmMod.uapmdEngineSetParameterValue(handle, instanceId, index, value)
 

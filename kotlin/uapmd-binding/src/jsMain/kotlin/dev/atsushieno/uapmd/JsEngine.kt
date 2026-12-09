@@ -219,6 +219,8 @@ class JsSequencerEngine internal constructor(
     override fun sendNoteOff(instanceId: Int, note: Int)               = jsMod._uapmd_engine_send_note_off(handle, instanceId, note)
     override fun sendPitchBend(instanceId: Int, value: Float)          = jsMod._uapmd_engine_send_pitch_bend(handle, instanceId, value.toDouble())
     override fun sendChannelPressure(instanceId: Int, pressure: Float) = jsMod._uapmd_engine_send_channel_pressure(handle, instanceId, pressure.toDouble())
+    override fun sendPerNotePitchBend(instanceId: Int, note: Int, value: Float) = jsMod._uapmd_engine_send_per_note_pitch_bend(handle, instanceId, note, value.toDouble())
+    override fun sendPolyPressure(instanceId: Int, note: Int, pressure: Float) = jsMod._uapmd_engine_send_poly_pressure(handle, instanceId, note, pressure.toDouble())
     override fun setParameterValue(instanceId: Int, index: Int, value: Double) =
         jsMod._uapmd_engine_set_parameter_value(handle, instanceId, index, value)
 

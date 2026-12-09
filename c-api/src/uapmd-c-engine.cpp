@@ -279,6 +279,8 @@ void uapmd_engine_send_note_on(uapmd_sequencer_engine_t e, int32_t id, int32_t n
 void uapmd_engine_send_note_off(uapmd_sequencer_engine_t e, int32_t id, int32_t note)        { E(e)->sendNoteOff(id, note); }
 void uapmd_engine_send_pitch_bend(uapmd_sequencer_engine_t e, int32_t id, float v)           { E(e)->sendPitchBend(id, v); }
 void uapmd_engine_send_channel_pressure(uapmd_sequencer_engine_t e, int32_t id, float p)     { E(e)->sendChannelPressure(id, p); }
+void uapmd_engine_send_per_note_pitch_bend(uapmd_sequencer_engine_t e, int32_t id, int32_t note, float v) { E(e)->sendPerNotePitchBend(id, note, v); }
+void uapmd_engine_send_poly_pressure(uapmd_sequencer_engine_t e, int32_t id, int32_t note, float p)       { E(e)->sendPolyPressure(id, note, p); }
 void uapmd_engine_set_parameter_value(uapmd_sequencer_engine_t e, int32_t id, int32_t idx, double v) { E(e)->setParameterValue(id, idx, v); }
 
 /* Audio analysis */

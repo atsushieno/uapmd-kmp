@@ -213,6 +213,8 @@ UAPMD_C_EXPORT void uapmd_engine_send_note_on(uapmd_sequencer_engine_t engine, i
 UAPMD_C_EXPORT void uapmd_engine_send_note_off(uapmd_sequencer_engine_t engine, int32_t instance_id, int32_t note);
 UAPMD_C_EXPORT void uapmd_engine_send_pitch_bend(uapmd_sequencer_engine_t engine, int32_t instance_id, float value);
 UAPMD_C_EXPORT void uapmd_engine_send_channel_pressure(uapmd_sequencer_engine_t engine, int32_t instance_id, float pressure);
+UAPMD_C_EXPORT void uapmd_engine_send_per_note_pitch_bend(uapmd_sequencer_engine_t engine, int32_t instance_id, int32_t note, float value);
+UAPMD_C_EXPORT void uapmd_engine_send_poly_pressure(uapmd_sequencer_engine_t engine, int32_t instance_id, int32_t note, float pressure);
 UAPMD_C_EXPORT void uapmd_engine_set_parameter_value(uapmd_sequencer_engine_t engine, int32_t instance_id, int32_t index, double value);
 
 /* Audio analysis */

@@ -43,10 +43,12 @@ import dev.atsushieno.uapmd.SequencerEngine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
+import org.androidaudioplugin.composeaudiocontrols.DiatonicKeyboardMoveAction
+import org.androidaudioplugin.composeaudiocontrols.DiatonicKeyboardNoteExpressionOrigin
 
 /**
- * uapmd-app's per-instance Details window: pitch bend, channel pressure, a
- * playable keyboard, presets, UMP group and the parameter table.
+ * uapmd-app's per-instance Details window: a playable keyboard whose drags switch
+ * notes or send pitchbend and pressure (channel or per-note), presets, UMP group and the parameter table.
  *
  * One window per instance — the manager keys them as `details:<instanceId>`, so
  * several stay open at once, as in the original.
@@ -60,8 +62,8 @@ fun InstanceDetails(host: UapmdHost, inst: TrackInstance) {
         return
     }
 
-    var pitchBend by remember { mutableStateOf(0f) }
-    var pressure by remember { mutableStateOf(0f) }
+    val keyboardRouter = remember(inst.instanceId) { KeyboardExpressionRouter(engine, inst.instanceId) }
+    var dragModeOpen by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf("") }
     var presetsOpen by remember { mutableStateOf(false) }
     var selectedPreset by remember { mutableStateOf<PresetMetadata?>(null) }
@@ -185,26 +187,26 @@ fun InstanceDetails(host: UapmdHost, inst: TrackInstance) {
 
         // ── Expression ───────────────────────────────────────────────────────
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Pitchbend", Modifier.width(84.dp), style = MaterialTheme.typography.bodySmall)
-            Slider(
-                value = pitchBend,
-                onValueChange = { pitchBend = it; engine.sendPitchBend(inst.instanceId, it) },
-                valueRange = -1f..1f,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Pressure", Modifier.width(84.dp), style = MaterialTheme.typography.bodySmall)
-            Slider(
-                value = pressure,
-                onValueChange = { pressure = it; engine.sendChannelPressure(inst.instanceId, it) },
-                modifier = Modifier.weight(1f)
-            )
+            Text("Drag:", Modifier.padding(end = 8.dp), style = MaterialTheme.typography.bodySmall)
+            androidx.compose.foundation.layout.Box {
+                MetalButton(onClick = { dragModeOpen = true }) { Text(keyboardRouter.dragMode.label) }
+                DropdownMenu(expanded = dragModeOpen, onDismissRequest = { dragModeOpen = false }) {
+                    KeyboardDragMode.entries.forEach { mode ->
+                        DropdownMenuItem(
+                            text = { Text(mode.label) },
+                            onClick = { keyboardRouter.dragMode = mode; dragModeOpen = false }
+                        )
+                    }
+                }
+            }
         }
 
         MidiKeyboard(
-            onNoteOn = { engine.sendNoteOn(inst.instanceId, it) },
-            onNoteOff = { engine.sendNoteOff(inst.instanceId, it) },
+            onNoteOn = keyboardRouter::noteOn,
+            onNoteOff = keyboardRouter::noteOff,
+            moveAction = if (keyboardRouter.dragMode == KeyboardDragMode.SwitchNotes) DiatonicKeyboardMoveAction.NoteChange
+                         else DiatonicKeyboardMoveAction.NoteExpression,
+            onExpression = keyboardRouter::expression,
             modifier = Modifier.padding(vertical = 4.dp)
         )
 
@@ -306,4 +308,49 @@ private fun findPluginNode(engine: SequencerEngine, instanceId: Int): PluginNode
 private fun formatValue(v: Float): String {
     val scaled = (v * 1000f).toInt() / 1000f
     return scaled.toString()
+}
+
+private enum class KeyboardDragMode(val label: String) {
+    SwitchNotes("Switch notes"),
+    Controller("Controller"),
+    PerNoteController("Per-note controller")
+}
+
+/** Sends keyboard notes, and maps drags to channel or per-note pitchbend (horizontal) and pressure (downward). */
+private class KeyboardExpressionRouter(private val engine: SequencerEngine, private val instanceId: Int) {
+    var dragMode by mutableStateOf(KeyboardDragMode.SwitchNotes)
+    private val heldNotes = mutableSetOf<Int>()
+    private var channelExpressionSent = false
+
+    fun noteOn(note: Int) {
+        heldNotes += note
+        engine.sendNoteOn(instanceId, note)
+    }
+
+    fun noteOff(note: Int) {
+        heldNotes -= note
+        engine.sendNoteOff(instanceId, note)
+        if (channelExpressionSent && heldNotes.isEmpty()) {
+            channelExpressionSent = false
+            engine.sendPitchBend(instanceId, 0f)
+            engine.sendChannelPressure(instanceId, 0f)
+        }
+    }
+
+    fun expression(origin: DiatonicKeyboardNoteExpressionOrigin, note: Int, value: Float) {
+        if (dragMode == KeyboardDragMode.SwitchNotes)
+            return
+        val perNote = dragMode == KeyboardDragMode.PerNoteController
+        when (origin) {
+            DiatonicKeyboardNoteExpressionOrigin.HorizontalDragging ->
+                if (perNote) engine.sendPerNotePitchBend(instanceId, note, value)
+                else { channelExpressionSent = true; engine.sendPitchBend(instanceId, value) }
+            DiatonicKeyboardNoteExpressionOrigin.VerticalDragging -> {
+                val pressure = value.coerceIn(0f, 1f)
+                if (perNote) engine.sendPolyPressure(instanceId, note, pressure)
+                else { channelExpressionSent = true; engine.sendChannelPressure(instanceId, pressure) }
+            }
+            DiatonicKeyboardNoteExpressionOrigin.Pressure -> {}
+        }
+    }
 }

@@ -1149,6 +1149,10 @@ JNIEXPORT void JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdEngineSendPitchB
         JNIEnv*, jclass, jlong h, jint id, jfloat v) { uapmd_engine_send_pitch_bend(j2p<uapmd_sequencer_engine_t>(h), id, v); }
 JNIEXPORT void JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdEngineSendChannelPressure(
         JNIEnv*, jclass, jlong h, jint id, jfloat v) { uapmd_engine_send_channel_pressure(j2p<uapmd_sequencer_engine_t>(h), id, v); }
+JNIEXPORT void JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdEngineSendPerNotePitchBend(
+        JNIEnv*, jclass, jlong h, jint id, jint note, jfloat v) { uapmd_engine_send_per_note_pitch_bend(j2p<uapmd_sequencer_engine_t>(h), id, note, v); }
+JNIEXPORT void JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdEngineSendPolyPressure(
+        JNIEnv*, jclass, jlong h, jint id, jint note, jfloat v) { uapmd_engine_send_poly_pressure(j2p<uapmd_sequencer_engine_t>(h), id, note, v); }
 JNIEXPORT void JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdEngineSetParameterValue(
         JNIEnv*, jclass, jlong h, jint id, jint idx, jdouble v) { uapmd_engine_set_parameter_value(j2p<uapmd_sequencer_engine_t>(h), id, idx, v); }
 JNIEXPORT jfloatArray JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdEngineGetInputSpectrum(

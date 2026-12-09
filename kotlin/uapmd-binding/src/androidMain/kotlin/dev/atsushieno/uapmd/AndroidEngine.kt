@@ -163,6 +163,8 @@ class AndroidSequencerEngine internal constructor(
     override fun sendNoteOff(instanceId: Int, note: Int) = JniBridge.uapmdEngineSendNoteOff(handle, instanceId, note)
     override fun sendPitchBend(instanceId: Int, value: Float) = JniBridge.uapmdEngineSendPitchBend(handle, instanceId, value)
     override fun sendChannelPressure(instanceId: Int, pressure: Float) = JniBridge.uapmdEngineSendChannelPressure(handle, instanceId, pressure)
+    override fun sendPerNotePitchBend(instanceId: Int, note: Int, value: Float) = JniBridge.uapmdEngineSendPerNotePitchBend(handle, instanceId, note, value)
+    override fun sendPolyPressure(instanceId: Int, note: Int, pressure: Float) = JniBridge.uapmdEngineSendPolyPressure(handle, instanceId, note, pressure)
     override fun setParameterValue(instanceId: Int, index: Int, value: Double) =
         JniBridge.uapmdEngineSetParameterValue(handle, instanceId, index, value)
 

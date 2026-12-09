@@ -180,6 +180,8 @@ class NativeSequencerEngine internal constructor(
     override fun sendNoteOff(instanceId: Int, note: Int) = uapmd_engine_send_note_off(handle, instanceId, note)
     override fun sendPitchBend(instanceId: Int, value: Float) = uapmd_engine_send_pitch_bend(handle, instanceId, value)
     override fun sendChannelPressure(instanceId: Int, pressure: Float) = uapmd_engine_send_channel_pressure(handle, instanceId, pressure)
+    override fun sendPerNotePitchBend(instanceId: Int, note: Int, value: Float) = uapmd_engine_send_per_note_pitch_bend(handle, instanceId, note, value)
+    override fun sendPolyPressure(instanceId: Int, note: Int, pressure: Float) = uapmd_engine_send_poly_pressure(handle, instanceId, note, pressure)
     override fun setParameterValue(instanceId: Int, index: Int, value: Double) =
         uapmd_engine_set_parameter_value(handle, instanceId, index, value)
 

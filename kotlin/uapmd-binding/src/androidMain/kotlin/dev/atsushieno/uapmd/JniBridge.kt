@@ -261,6 +261,8 @@ object JniBridge {
     @JvmStatic external fun uapmdEngineSendNoteOff(h: Long, id: Int, note: Int)
     @JvmStatic external fun uapmdEngineSendPitchBend(h: Long, id: Int, v: Float)
     @JvmStatic external fun uapmdEngineSendChannelPressure(h: Long, id: Int, v: Float)
+    @JvmStatic external fun uapmdEngineSendPerNotePitchBend(h: Long, id: Int, note: Int, v: Float)
+    @JvmStatic external fun uapmdEngineSendPolyPressure(h: Long, id: Int, note: Int, v: Float)
     @JvmStatic external fun uapmdEngineSetParameterValue(h: Long, id: Int, idx: Int, v: Double)
     @JvmStatic external fun uapmdEngineGetInputSpectrum(h: Long, bars: Int): FloatArray
     @JvmStatic external fun uapmdEngineGetOutputSpectrum(h: Long, bars: Int): FloatArray

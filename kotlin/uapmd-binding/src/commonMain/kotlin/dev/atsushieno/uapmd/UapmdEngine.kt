@@ -114,6 +114,8 @@ interface SequencerEngine {
     fun sendNoteOff(instanceId: Int, note: Int)
     fun sendPitchBend(instanceId: Int, value: Float)
     fun sendChannelPressure(instanceId: Int, pressure: Float)
+    fun sendPerNotePitchBend(instanceId: Int, note: Int, value: Float)
+    fun sendPolyPressure(instanceId: Int, note: Int, pressure: Float)
     fun setParameterValue(instanceId: Int, index: Int, value: Double)
 
     fun getInputSpectrum(numBars: Int): FloatArray

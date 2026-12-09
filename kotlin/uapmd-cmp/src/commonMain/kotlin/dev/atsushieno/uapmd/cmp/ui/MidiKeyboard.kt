@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.androidaudioplugin.composeaudiocontrols.DiatonicKeyboard
 import org.androidaudioplugin.composeaudiocontrols.DiatonicKeyboardMoveAction
+import org.androidaudioplugin.composeaudiocontrols.DiatonicKeyboardNoteExpressionOrigin
 
 /**
  * The on-screen keyboard in Instance Details.
@@ -42,9 +44,9 @@ import org.androidaudioplugin.composeaudiocontrols.DiatonicKeyboardMoveAction
  * (`androidaudioplugin-ui-compose/…/ComposePluginView.kt`), and it handles the
  * drag and multi-touch behaviour properly.
  *
- * `moveAction = NoteChange` makes a slide across keys retrigger, which is what a
- * keyboard should do; `NoteExpression` is the alternative the library offers for
- * per-note expression, which we have nowhere to send yet.
+ * [moveAction] picks what a drag does: `NoteChange` slides across keys, while
+ * `NoteExpression` keeps the held key and reports -1..1 offsets from the press point
+ * on each axis through [onExpression], which the caller maps to controllers.
  *
  * The octave controls follow uapmd-app rather than the library. The library's
  * `DiatonicKeyboardWithControllers` offers an octave *slider*, but it comes
@@ -58,6 +60,8 @@ fun MidiKeyboard(
     onNoteOn: (Int) -> Unit,
     onNoteOff: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    moveAction: DiatonicKeyboardMoveAction = DiatonicKeyboardMoveAction.NoteChange,
+    onExpression: (origin: DiatonicKeyboardNoteExpressionOrigin, note: Int, value: Float) -> Unit = { _, _, _ -> },
     octaveZeroBased: Int = DefaultStartOctave,
     numOctaves: Int = DefaultOctaveSpan
 ) {
@@ -65,6 +69,12 @@ fun MidiKeyboard(
     // are wrapped to keep it in step.
     // 0.7.3 carries per-note state as Long (it packs expression data).
     val noteOnStates = remember { mutableStateListOf(*List(128) { 0L }.toTypedArray()) }
+    // The library's pointerInput keeps the callbacks it started with, so they are read through updated state.
+    val currentOnNoteOn by rememberUpdatedState(onNoteOn)
+    val currentOnNoteOff by rememberUpdatedState(onNoteOff)
+    val currentOnExpression by rememberUpdatedState(onExpression)
+    // The library reports both axes on every move; only changed values are passed on.
+    val lastExpression = remember { mutableMapOf<Pair<Int, DiatonicKeyboardNoteExpressionOrigin>, Float>() }
     // The same clamp as MidiKeyboard::shiftOctave (:36): the highest start that
     // still leaves a full span below the top of the MIDI range.
     val maxStart = (MaxOctave - numOctaves).coerceAtLeast(0)
@@ -90,14 +100,21 @@ fun MidiKeyboard(
                     blackKeyHeight = KeyboardHeight * BlackKeyHeightRatio,
                     totalWidth = keysWidth,
                     totalHeight = KeyboardHeight,
-                    moveAction = DiatonicKeyboardMoveAction.NoteChange,
+                    moveAction = moveAction,
                     onNoteOn = { note, _ ->
                         noteOnStates[note] = 1L
-                        onNoteOn(note)
+                        lastExpression[note to DiatonicKeyboardNoteExpressionOrigin.HorizontalDragging] = 0f
+                        lastExpression[note to DiatonicKeyboardNoteExpressionOrigin.VerticalDragging] = 0f
+                        currentOnNoteOn(note)
                     },
                     onNoteOff = { note, _ ->
                         noteOnStates[note] = 0L
-                        onNoteOff(note)
+                        lastExpression.keys.removeAll { it.first == note }
+                        currentOnNoteOff(note)
+                    },
+                    onExpression = { origin, note, value ->
+                        if (lastExpression.put(note to origin, value) != value)
+                            currentOnExpression(origin, note, value)
                     }
                 )
                 CNoteLabels(startOctave, whiteKeys)
