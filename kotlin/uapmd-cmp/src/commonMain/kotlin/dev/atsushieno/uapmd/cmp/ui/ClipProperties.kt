@@ -10,7 +10,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -84,7 +83,7 @@ fun ClipProperties(host: UapmdHost, trackIndex: Int, clipId: Int) {
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Gain", Modifier.width(48.dp), style = MaterialTheme.typography.bodySmall)
-            Slider(
+            ValueSlider(
                 value = gain,
                 onValueChange = { gain = it },
                 onValueChangeFinished = { report(host.setClipGain(trackIndex, clipId, gain.toDouble()), "gain") },

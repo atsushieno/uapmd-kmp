@@ -259,7 +259,7 @@ private fun MixerStrip(host: UapmdHost, track: MixerTrack, strip: Strip?, prefer
         }
         Row(Modifier.height(48.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (balance != null) {
-                Slider(balance.toFloat(), { host.setTrackStereoBalance(track.index, busIndex, it.toDouble(), dragging = true) },
+                ValueSlider(balance.toFloat(), { host.setTrackStereoBalance(track.index, busIndex, it.toDouble(), dragging = true) },
                     modifier = Modifier.weight(1f).semantics { contentDescription = "Stereo balance, bus ${busIndex + 1}" },
                     onValueChangeFinished = host::endMixerGesture, valueRange = -1f..1f)
                 val percent = (balance * 100).roundToInt()

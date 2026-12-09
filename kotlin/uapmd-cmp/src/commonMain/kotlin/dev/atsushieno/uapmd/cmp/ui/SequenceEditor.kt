@@ -24,7 +24,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -244,7 +243,7 @@ private fun TrackPropertiesSection(host: UapmdHost, trackIndex: Int) {
     // Only a drag in progress holds a value of its own; it is committed on release.
     var dragValue by remember(trackIndex) { mutableStateOf<Double?>(null) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Slider(
+        ValueSlider(
             value = (dragValue ?: properties.order).toFloat(),
             onValueChange = { dragValue = it.toDouble() },
             onValueChangeFinished = {
@@ -295,7 +294,7 @@ private fun TrackColorPicker(initial: Color, onApply: (UInt) -> Unit, onCancel: 
         listOf("R" to red, "G" to green, "B" to blue).forEachIndexed { i, (label, value) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, Modifier.width(16.dp), style = MaterialTheme.typography.labelSmall)
-                Slider(
+                ValueSlider(
                     value = value,
                     onValueChange = { v -> when (i) { 0 -> red = v; 1 -> green = v; else -> blue = v } },
                     modifier = Modifier.weight(1f)

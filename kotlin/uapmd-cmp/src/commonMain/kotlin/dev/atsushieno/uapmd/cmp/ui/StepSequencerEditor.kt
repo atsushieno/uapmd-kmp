@@ -24,9 +24,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
@@ -188,14 +188,14 @@ fun StepSequencerEditor(host: UapmdHost, trackIndex: Int, clipId: Int) {
 
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Steps ${pattern.patternSteps}", style = MaterialTheme.typography.labelSmall)
-            Slider(
+            ValueSlider(
                 value = pattern.patternSteps.toFloat(),
                 onValueChange = { edit { p -> p.resized(it.toInt()) } },
                 valueRange = 1f..StepSequencerModel.MaxSteps.toFloat(),
                 modifier = Modifier.width(120.dp).padding(horizontal = 6.dp)
             )
             Text("Repetitions ${pattern.repetitions}", style = MaterialTheme.typography.labelSmall)
-            Slider(
+            ValueSlider(
                 value = pattern.repetitions.toFloat(),
                 onValueChange = { edit { p -> p.copy(repetitions = it.toInt().coerceAtLeast(1)) } },
                 valueRange = 1f..StepSequencerModel.MaxRepetitions.toFloat(),
@@ -206,14 +206,14 @@ fun StepSequencerEditor(host: UapmdHost, trackIndex: Int, clipId: Int) {
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Default Velocity ${fixed(defaultVelocity.toDouble(), 2)}",
                 style = MaterialTheme.typography.labelSmall)
-            Slider(
+            ValueSlider(
                 value = defaultVelocity,
                 onValueChange = { defaultVelocity = it; edit { p -> p } },
                 modifier = Modifier.width(100.dp).padding(horizontal = 6.dp)
             )
             Text("Default Gate ${fixed(defaultGate.toDouble(), 2)}",
                 style = MaterialTheme.typography.labelSmall)
-            Slider(
+            ValueSlider(
                 value = defaultGate,
                 onValueChange = { defaultGate = it; edit { p -> p } },
                 valueRange = 0.05f..1f,
@@ -302,7 +302,7 @@ fun StepSequencerEditor(host: UapmdHost, trackIndex: Int, clipId: Int) {
                     Row(Modifier.horizontalScroll(hScroll)) {
                         lane.steps.forEachIndexed { index, step ->
                             TooltipBox(
-                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+                                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
                                 tooltip = {
                                     PlainTooltip {
                                         Text(
@@ -544,7 +544,7 @@ private fun TypeableSlider(
         )
     } else {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Slider(
+            ValueSlider(
                 value = value.coerceIn(valueRange),
                 onValueChange = onValueChange,
                 valueRange = valueRange,

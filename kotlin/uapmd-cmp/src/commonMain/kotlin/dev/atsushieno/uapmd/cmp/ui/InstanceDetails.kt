@@ -13,7 +13,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -267,7 +266,7 @@ private fun ParameterRow(
 
     Row(Modifier.fillMaxWidth().padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(meta.name, Modifier.width(130.dp), style = MaterialTheme.typography.bodySmall)
-        Slider(
+        ValueSlider(
             value = value,
             onValueChange = {
                 liveValues[index] = it.toDouble()

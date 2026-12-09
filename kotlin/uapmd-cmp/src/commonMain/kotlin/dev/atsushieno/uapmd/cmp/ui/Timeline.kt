@@ -35,13 +35,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -551,7 +551,7 @@ fun Timeline(
             // Logarithmic, as uapmd-app's (ImGuiSliderFlags_Logarithmic): the range
             // spans four orders of magnitude, and a linear slider would crowd all the
             // zoomed-out territory into its first few pixels.
-            Slider(
+            ValueSlider(
                 value = log2(dpPerSecond / unitsPerSecond),
                 onValueChange = { zoomBy(2f.pow(it) * unitsPerSecond / dpPerSecond) },
                 valueRange = log2(minDpPerSecond / unitsPerSecond)..log2(maxDpPerSecond / unitsPerSecond),
@@ -1751,7 +1751,7 @@ private fun LegendToggleButton(
     onClick: () -> Unit
 ) {
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(tooltip) } },
         state = rememberTooltipState()
     ) {

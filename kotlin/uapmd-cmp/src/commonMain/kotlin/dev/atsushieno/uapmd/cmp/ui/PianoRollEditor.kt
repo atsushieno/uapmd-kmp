@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -303,7 +302,7 @@ fun PianoRollEditor(
             // Compose has no logarithmic slider, so the control carries log2 of
             // the beat count: each step doubles, which is what makes the range
             // from one bar to a whole song usable on one short slider.
-            Slider(
+            ValueSlider(
                 value = log2(visibleBeats.coerceIn(MinVisibleBeats, MaxVisibleBeats)),
                 onValueChange = { visibleBeats = (2f).pow(it).coerceIn(MinVisibleBeats, MaxVisibleBeats) },
                 valueRange = log2(MinVisibleBeats)..log2(MaxVisibleBeats),
@@ -311,7 +310,7 @@ fun PianoRollEditor(
             )
             Text(fixed(visibleBeats.toDouble(), 1), style = MaterialTheme.typography.labelSmall)
             Text("Rows", style = MaterialTheme.typography.bodySmall)
-            Slider(rowHeightDp, { rowHeightDp = it }, valueRange = 5f..22f, modifier = Modifier.width(90.dp))
+            ValueSlider(rowHeightDp, { rowHeightDp = it }, valueRange = 5f..22f, modifier = Modifier.width(90.dp))
             Box {
                 MetalButton(onClick = { snapMenu = true }) { Text("Snap ${SnapOptions[snapIndex]}") }
                 DropdownMenu(expanded = snapMenu, onDismissRequest = { snapMenu = false }) {
@@ -359,7 +358,7 @@ fun PianoRollEditor(
                 Text("ch ${note.channel} · grp ${note.umpGroup}", style = MaterialTheme.typography.labelSmall)
                 Text("Velocity", style = MaterialTheme.typography.bodySmall)
                 // Edits the session while dragging, as a note drag does, and writes the clip once on release.
-                Slider(
+                ValueSlider(
                     value = note.velocity,
                     onValueChange = { v -> session?.setNoteVelocity(entry.index, v); revision++ },
                     onValueChangeFinished = { commit("velocity change") },
