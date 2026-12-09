@@ -233,11 +233,6 @@ private fun MixerStrip(host: UapmdHost, track: MixerTrack, strip: Strip?, prefer
     val colors = MaterialTheme.colorScheme
     val fader = remember(track.id) { SliderState(faderPosition(gain)) }
     fader.value = faderPosition(gain)
-    fader.onValueChange = {
-        fader.value = it
-        host.setTrackGain(track.index, gainAt(it))
-    }
-    fader.onValueChangeFinished = host::endMixerGesture
     val plugin = host.trackInstances.getOrNull(track.index)?.firstOrNull()?.displayName ?: ""
     val overload = available.firstNotNullOfOrNull { index ->
         val channels = buses[index].channels
@@ -276,7 +271,10 @@ private fun MixerStrip(host: UapmdHost, track: MixerTrack, strip: Strip?, prefer
         }
 
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            VerticalSlider(state = fader, reverseDirection = true,
+            VerticalSlider(state = fader, onValueChange = {
+                    fader.value = it
+                    host.setTrackGain(track.index, gainAt(it))
+                }, onValueChangeFinished = host::endMixerGesture, topToBottom = false,
                 modifier = Modifier.fillMaxHeight().width(48.dp).semantics { contentDescription = "${track.name} gain" })
             val channels = bus?.channels.orEmpty()
             Row(Modifier.fillMaxHeight().weight(1f), horizontalArrangement = Arrangement.Center) {

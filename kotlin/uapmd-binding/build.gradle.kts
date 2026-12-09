@@ -82,7 +82,11 @@ kotlin {
 
 android {
     namespace = "dev.atsushieno.uapmd"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+        }
+    }
     ndkVersion = "28.2.13676358"
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
