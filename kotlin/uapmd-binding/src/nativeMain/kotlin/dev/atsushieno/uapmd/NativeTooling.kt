@@ -143,8 +143,8 @@ class NativePluginInstancing internal constructor(
     private val handle: uapmd_plugin_instancing_t
 ) : PluginInstancing {
 
-    override val state: InstancingState
-        get() = InstancingState.entries[uapmd_instancing_state(handle).toInt()]
+    override val state: Int
+        get() = uapmd_instancing_state(handle).toInt()
 
     override fun makeAlive(callback: (String?) -> Unit) {
         val ref = StableRef.create(callback)

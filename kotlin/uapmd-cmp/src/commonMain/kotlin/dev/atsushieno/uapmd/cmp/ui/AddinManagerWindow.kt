@@ -68,7 +68,7 @@ fun AddinManagerWindow(host: UapmdHost) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(addin.name.ifEmpty { addin.addinId }, Modifier.width(150.dp),
                             style = MaterialTheme.typography.bodySmall)
-                        Text(addin.state.name, Modifier.width(90.dp), style = MaterialTheme.typography.bodySmall)
+                        Text(addinStateLabel(addin.state), Modifier.width(90.dp), style = MaterialTheme.typography.bodySmall)
                         Text(if (addin.builtIn) "yes" else "no", Modifier.width(64.dp),
                             style = MaterialTheme.typography.bodySmall)
                         Switch(

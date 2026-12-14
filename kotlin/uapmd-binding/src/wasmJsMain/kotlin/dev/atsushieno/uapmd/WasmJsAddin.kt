@@ -50,7 +50,7 @@ class WasmJsAddinManager internal constructor(internal val handle: Int) : AddinM
                     path = wasmGetStr(out + WasmOff.ADDIN_PATH),
                     libraryPath = wasmGetStr(out + WasmOff.ADDIN_LIBRARY_PATH),
                     builtIn = wasmGetBool(out + WasmOff.ADDIN_BUILT_IN),
-                    state = AddinState.fromNative(wasmGetI32(out + WasmOff.ADDIN_STATE)),
+                    state = wasmGetI32(out + WasmOff.ADDIN_STATE),
                     message = wasmGetStr(out + WasmOff.ADDIN_MESSAGE)
                 )
             }

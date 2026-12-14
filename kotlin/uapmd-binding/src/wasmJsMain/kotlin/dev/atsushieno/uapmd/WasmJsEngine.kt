@@ -11,8 +11,8 @@ class WasmJsAudioWorkers internal constructor(private val engine: Int) : AudioWo
         get() = wasmMod.uapmdEngineAudioWorkersStopOnDeadline(engine)
         set(value) = wasmMod.uapmdEngineAudioWorkersSetStopOnDeadline(engine, value)
     override fun waitForWorkers() = wasmMod.uapmdEngineAudioWorkersWait(engine)
-    override val fault: AudioWorkerFault
-        get() = AudioWorkerFault.fromNative(wasmMod.uapmdEngineAudioWorkersFault(engine))
+    override val fault: Int
+        get() = wasmMod.uapmdEngineAudioWorkersFault(engine)
     override fun resetFault() = wasmMod.uapmdEngineAudioWorkersResetFault(engine)
 }
 
@@ -90,9 +90,9 @@ class WasmJsSequencerEngine internal constructor(
         readString(handle) { h, buf, size -> uapmdEngineTrackOutputBusRoute(h, trackIndex, bus.toInt(), buf, size) }
 
     override fun trackFreezePolicy(trackIndex: Int) =
-        FreezePolicy.fromNative(wasmMod.uapmdEngineTrackFreezePolicy(handle, trackIndex))
+        wasmMod.uapmdEngineTrackFreezePolicy(handle, trackIndex)
     override fun trackFreezeState(trackIndex: Int) =
-        FreezeRuntimeState.fromNative(wasmMod.uapmdEngineTrackFreezeState(handle, trackIndex))
+        wasmMod.uapmdEngineTrackFreezeState(handle, trackIndex)
 
     // uapmd_offline_render_progress_t: f64 @0/@8/@16, i64 @24/@32 (sizeof 40).
     override fun trackFreezeRenderProgress(trackIndex: Int): OfflineRenderProgress? {
@@ -205,8 +205,8 @@ class WasmJsSequencerEngine internal constructor(
         get() = wasmMod.uapmdEngineGetOfflineRendering(handle)
         set(value) { wasmMod.uapmdEngineSetOfflineRendering(handle, value) }
 
-    override fun setAudioProcessingMode(instanceId: Int, mode: AudioProcessingMode, restartProcessing: Boolean): Int =
-        wasmMod.uapmdEngineSetAudioProcessingMode(handle, instanceId, mode.nativeValue, restartProcessing)
+    override fun setAudioProcessingMode(instanceId: Int, mode: Int, restartProcessing: Boolean): Int =
+        wasmMod.uapmdEngineSetAudioProcessingMode(handle, instanceId, mode, restartProcessing)
 
     override fun setActive(active: Boolean) = wasmMod.uapmdEngineSetActive(handle, active)
     override fun setExternalPump(enabled: Boolean) = wasmMod.uapmdEngineSetExternalPump(handle, enabled)
@@ -405,7 +405,7 @@ class WasmJsAudioDeviceManager internal constructor(
             else {
                 val namePtr = mod.getValue(ptr + 8, "i32").toInt()
                 AudioDeviceInfo(
-                    directions = AudioIoDirection.fromNative(mod.getValue(ptr, "i32").toInt()),
+                    directions = mod.getValue(ptr, "i32").toInt(),
                     id         = mod.getValue(ptr + 4, "i32").toInt(),
                     name       = if (namePtr != 0) mod.utf8ToString(namePtr) else "",
                     sampleRate = mod.getValue(ptr + 12, "i32").toInt().toUInt(),

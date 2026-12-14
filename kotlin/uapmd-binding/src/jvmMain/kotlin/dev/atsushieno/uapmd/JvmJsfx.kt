@@ -166,9 +166,9 @@ class JvmJsfxPluginFormat internal constructor(internal val handle: Pointer) : J
             lib.uapmd_jsfx_format_get_default_search_path(handle, it) ?: ""
         }
 
-    override var duplicateListing: JsfxDuplicateListing
-        get() = JsfxDuplicateListing.fromNative(lib.uapmd_jsfx_format_duplicate_listing(handle))
-        set(value) = lib.uapmd_jsfx_format_set_duplicate_listing(handle, value.nativeValue)
+    override var duplicateListing: Int
+        get() = lib.uapmd_jsfx_format_duplicate_listing(handle)
+        set(value) = lib.uapmd_jsfx_format_set_duplicate_listing(handle, value)
 }
 
 private fun UapmdJsfxImportResult.toKotlin() = JsfxImportResult(

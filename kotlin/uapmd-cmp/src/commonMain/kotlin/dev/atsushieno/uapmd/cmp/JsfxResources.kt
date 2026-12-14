@@ -349,7 +349,7 @@ class JsfxResources internal constructor(
         report("Removed a folder. Looking again for effects...", false)
     }
 
-    fun changeDuplicateListing(value: JsfxDuplicateListing) {
+    fun changeDuplicateListing(value: Int) {
         duplicateListing = value
         format.duplicateListing = value
         // Only what the plugin list presents changes, so it is re-read, not rescanned.

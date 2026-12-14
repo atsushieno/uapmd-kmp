@@ -42,9 +42,9 @@ class JvmJsRuntime internal constructor(internal val handle: Pointer) : JsRuntim
 class JvmMcpServer internal constructor(internal val handle: Pointer) : McpServer {
     override fun start() = lib.uapmd_mcp_server_start(handle)
     override fun stop() = lib.uapmd_mcp_server_stop(handle)
-    override val mode: McpMode
-        get() = if (lib.uapmd_mcp_server_mode(handle) == 0) McpMode.Server else McpMode.Client
-    override val connectionState: McpState
+    override val mode: Int
+        get() = lib.uapmd_mcp_server_mode(handle)
+    override val connectionState: Int
         get() = mcpStateOf(lib.uapmd_mcp_server_connection_state(handle))
     override val port: Int get() = lib.uapmd_mcp_server_port(handle)
     override val statusMessage: String get() = lib.uapmd_mcp_server_status_message(handle) ?: ""
@@ -52,12 +52,7 @@ class JvmMcpServer internal constructor(internal val handle: Pointer) : McpServe
     override fun close() = lib.uapmd_mcp_server_destroy(handle)
 }
 
-internal fun mcpStateOf(value: Int) = when (value) {
-    1 -> McpState.Connecting
-    2 -> McpState.Connected
-    3 -> McpState.Error
-    else -> McpState.Idle
-}
+internal fun mcpStateOf(value: Int) = value
 
 internal actual fun createJsRuntime(): JsRuntime? =
     lib.uapmd_js_runtime_create()?.let { JvmJsRuntime(it) }

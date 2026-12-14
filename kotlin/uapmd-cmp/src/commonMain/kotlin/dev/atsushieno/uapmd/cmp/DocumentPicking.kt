@@ -97,7 +97,7 @@ suspend fun UapmdHost.pickFileToRead(filters: List<DocumentFilter>): String? {
 }
 
 /** For "change this clip's source file": an audio clip wants audio, a MIDI clip an SMF. */
-suspend fun UapmdHost.pickForClip(clipType: ClipType): String? =
+suspend fun UapmdHost.pickForClip(clipType: Int): String? =
     pickFileToRead(if (clipType == ClipType.Audio) DocumentFilters.audioClip else DocumentFilters.midiClip)
 
 /** What a picked document is called in the UI; uapmd-app shows the same. */

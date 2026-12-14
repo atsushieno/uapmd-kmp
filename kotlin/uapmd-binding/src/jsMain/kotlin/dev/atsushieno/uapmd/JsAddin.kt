@@ -59,7 +59,7 @@ class JsAddinManager internal constructor(internal val handle: Int) : AddinManag
                     path = jsGetStr(out + JsAddinOffsets.PATH),
                     libraryPath = jsGetStr(out + JsAddinOffsets.LIBRARY_PATH),
                     builtIn = jsGetBool(out + JsAddinOffsets.BUILT_IN),
-                    state = AddinState.fromNative(jsGetI32(out + JsAddinOffsets.STATE)),
+                    state = jsGetI32(out + JsAddinOffsets.STATE),
                     message = jsGetStr(out + JsAddinOffsets.MESSAGE)
                 )
             }

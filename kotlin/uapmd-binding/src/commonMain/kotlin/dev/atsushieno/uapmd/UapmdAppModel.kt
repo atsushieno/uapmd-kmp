@@ -69,12 +69,13 @@ interface AppModel {
     // ── Plugin scanning ─────────────────────────────────────────────────────
 
     /**
-     * Runs asynchronously; watch [isScanning]. [ScanMode.Remote] launches a
-     * separate scanner process on desktop and is unavailable on WebAssembly.
+     * Runs asynchronously; watch [isScanning]. [request] is a [PluginScanRequest] value;
+     * [PluginScanRequest.REMOTE_PROCESS] launches a separate scanner process on desktop
+     * and is unavailable on WebAssembly.
      */
     fun performPluginScanning(
         forceRescan: Boolean = false,
-        mode: ScanMode = ScanMode.InProcess,
+        request: Int = PluginScanRequest.IN_PROCESS,
         remoteTimeoutSeconds: Double = 20.0,
         requireFastScanning: Boolean = false
     )
@@ -191,7 +192,7 @@ interface AppModel {
      * needed. A render owns its temporary modes until it completes or is canceled, and this fails
      * meanwhile.
      */
-    fun setAudioProcessingMode(instanceId: Int, mode: AudioProcessingMode): OpResult
+    fun setAudioProcessingMode(instanceId: Int, mode: Int): OpResult
 
     fun getInstanceGroup(instanceId: Int): UByte
     fun setInstanceGroup(instanceId: Int, group: UByte): Boolean
@@ -530,14 +531,15 @@ data class ClipAudioEventsResult(
     val warps: List<AudioWarpPointData>
 )
 
-enum class GraphEndpointType(val nativeValue: Int) {
-    GraphInput(0), Plugin(1), GraphOutput(2);
-    companion object { fun fromNative(v: Int) = entries.firstOrNull { it.nativeValue == v } ?: Plugin }
+object GraphEndpointType {
+    const val GraphInput: Int = 0
+    const val Plugin: Int = 1
+    const val GraphOutput: Int = 2
 }
 
-enum class GraphBusType(val nativeValue: Int) {
-    Audio(0), Event(1);
-    companion object { fun fromNative(v: Int) = entries.firstOrNull { it.nativeValue == v } ?: Audio }
+object GraphBusType {
+    const val Audio: Int = 0
+    const val Event: Int = 1
 }
 
 /**
@@ -549,7 +551,7 @@ enum class GraphBusType(val nativeValue: Int) {
  * uapmd-app applies when the id is empty.
  */
 data class GraphEndpoint(
-    val type: GraphEndpointType,
+    val type: Int,
     val nodeId: String,
     val instanceId: Int,
     val busIndex: UInt
@@ -566,15 +568,15 @@ data class GraphEndpoint(
 }
 
 /** Mirrors `remidy::AudioBusRole`. */
-enum class AudioBusRole(val nativeValue: Int) {
-    Main(0), Aux(1);
-    companion object { fun fromNative(v: Int) = entries.firstOrNull { it.nativeValue == v } ?: Main }
+object AudioBusRole {
+    const val Main: Int = 0
+    const val Aux: Int = 1
 }
 
 /** One audio bus of a graph node — `remidy::AudioBusConfiguration`. */
 data class GraphAudioBus(
     val name: String,
-    val role: AudioBusRole,
+    val role: Int,
     val enabled: Boolean,
     val channelLayoutName: String,
     val channelCount: UInt
@@ -633,7 +635,7 @@ data class GraphNodesResult(
 
 data class GraphConnection(
     val id: Long,
-    val busType: GraphBusType,
+    val busType: Int,
     val source: GraphEndpoint,
     val target: GraphEndpoint
 )
@@ -759,8 +761,13 @@ data class PianoRollNote(
 )
 
 /** The clipboard actions a session performs on its selection. */
-enum class PianoRollAction(val nativeValue: Int) {
-    None(0), Copy(1), Cut(2), Paste(3), Delete(4), SelectAll(5)
+object PianoRollAction {
+    const val None: Int = 0
+    const val Copy: Int = 1
+    const val Cut: Int = 2
+    const val Paste: Int = 3
+    const val Delete: Int = 4
+    const val SelectAll: Int = 5
 }
 
 /**
@@ -811,7 +818,7 @@ interface PianoRollSession {
 
     /** [index] -1 clears the selection. */
     fun selectNote(index: Int, additive: Boolean = false, toggle: Boolean = false)
-    fun performAction(action: PianoRollAction, pasteSeconds: Double = 0.0)
+    fun performAction(action: Int, pasteSeconds: Double = 0.0)
     fun createNote(startSeconds: Double, durationSeconds: Double, note: Int, velocity: Float)
     fun deleteNote(index: Int)
     fun resizeNote(index: Int, startSeconds: Double, durationSeconds: Double, note: Int)

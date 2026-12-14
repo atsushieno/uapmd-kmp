@@ -24,8 +24,11 @@ data class PresetMetadata(
     val path: String
 )
 
-enum class StateContextType(val nativeValue: Int) {
-    Remember(0), Copyable(1), Preset(2), Project(3)
+object StateContextType {
+    const val Remember: Int = 0
+    const val Copyable: Int = 1
+    const val Preset: Int = 2
+    const val Project: Int = 3
 }
 
 data class CatalogEntry(
@@ -40,15 +43,14 @@ data class CatalogEntry(
 
 data class UiSize(val width: UInt, val height: UInt)
 
-enum class AudioIoDirection(val nativeValue: Int) {
-    Input(1), Output(2), Duplex(3);
-    companion object {
-        fun fromNative(v: Int) = entries.first { it.nativeValue == v }
-    }
+object AudioIoDirection {
+    const val Input: Int = 1
+    const val Output: Int = 2
+    const val Duplex: Int = 3
 }
 
 data class AudioDeviceInfo(
-    val directions: AudioIoDirection,
+    val directions: Int,
     val id: Int,
     val name: String,
     val sampleRate: UInt,
@@ -147,12 +149,9 @@ data class FrozenAudioSummary(
 )
 
 /** `uapmd_plugin_hosting::AudioProcessingMode`. */
-enum class AudioProcessingMode(val nativeValue: Int) {
-    Realtime(0), Offline(1);
-
-    companion object {
-        fun fromNative(v: Int): AudioProcessingMode = entries.firstOrNull { it.nativeValue == v } ?: Realtime
-    }
+object AudioProcessingMode {
+    const val Realtime: Int = 0
+    const val Offline: Int = 1
 }
 
 data class OfflineRenderResult(
@@ -170,18 +169,15 @@ data class AudioFileProperties(
     val sampleRate: UInt
 )
 
-enum class ClipType(val nativeValue: Int) {
-    Audio(0), Midi(1);
-    companion object { fun fromNative(v: Int) = entries.firstOrNull { it.nativeValue == v } ?: Audio }
+object ClipType {
+    const val Audio: Int = 0
+    const val Midi: Int = 1
 }
 
 /** `uapmd_anchor_origin_t`: which end of the anchor the offset is measured from. */
-enum class AnchorOrigin(val nativeValue: Int) {
-    Start(0), End(1);
-
-    companion object {
-        fun fromNative(v: Int): AnchorOrigin = entries.firstOrNull { it.nativeValue == v } ?: Start
-    }
+object AnchorOrigin {
+    const val Start: Int = 0
+    const val End: Int = 1
 }
 
 data class ClipData(
@@ -193,12 +189,12 @@ data class ClipData(
     val muted: Boolean,
     val name: String,
     val filepath: String,
-    val clipType: ClipType,
+    val clipType: Int,
     /** Stable document id, the handle anchors and history refer to clips by. */
     val referenceId: String = "",
     /** Empty when the clip is anchored to its track rather than to another clip. */
     val anchorReferenceId: String = "",
-    val anchorOrigin: AnchorOrigin = AnchorOrigin.Start,
+    val anchorOrigin: Int = AnchorOrigin.Start,
     val anchorOffsetSamples: Long = 0L,
     /** Where in the source the clip starts; non-zero once its start is trimmed. */
     val sourceOffsetSamples: Long = 0L
@@ -219,10 +215,16 @@ data class SlowScanProgress(
     val currentBundle: String = ""
 )
 
-enum class ScanMode { InProcess, Remote }
+object ScanMode {
+    const val InProcess: Int = 0
+    const val Remote: Int = 1
+}
 
-enum class InstancingState { Created, Preparing, Ready, Error, Terminating, Terminated;
-    companion object {
-        fun fromNative(v: Int): InstancingState = entries.getOrElse(v) { Created }
-    }
+object InstancingState {
+    const val Created: Int = 0
+    const val Preparing: Int = 1
+    const val Ready: Int = 2
+    const val Error: Int = 3
+    const val Terminating: Int = 4
+    const val Terminated: Int = 5
 }

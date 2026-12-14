@@ -50,10 +50,10 @@ class JsAppModel internal constructor(internal val handle: Int) : AppModel {
     // ── Plugin scanning ─────────────────────────────────────────────────────
 
     override fun performPluginScanning(
-        forceRescan: Boolean, mode: ScanMode, remoteTimeoutSeconds: Double, requireFastScanning: Boolean
+        forceRescan: Boolean, request: Int, remoteTimeoutSeconds: Double, requireFastScanning: Boolean
     ) {
         jsMod._uapmd_app_perform_plugin_scanning(
-            handle, forceRescan, if (mode == ScanMode.Remote) 1 else 0, remoteTimeoutSeconds, requireFastScanning
+            handle, forceRescan, request, remoteTimeoutSeconds, requireFastScanning
         )
     }
 
@@ -240,9 +240,9 @@ class JsAppModel internal constructor(internal val handle: Int) : AppModel {
         }
     }
 
-    override fun setAudioProcessingMode(instanceId: Int, mode: AudioProcessingMode): OpResult =
+    override fun setAudioProcessingMode(instanceId: Int, mode: Int): OpResult =
         withWasmMem(8) { out ->                    // sizeof uapmd_op_result_t
-            jsMod._uapmd_app_set_audio_processing_mode(out, handle, instanceId, mode.nativeValue)
+            jsMod._uapmd_app_set_audio_processing_mode(out, handle, instanceId, mode)
             jsReadOpResult(out)
         }
 
@@ -770,7 +770,7 @@ class JsAppModel internal constructor(internal val handle: Int) : AppModel {
                 val b = buf + i * JsClipMarkerSize
                 jsSetI32(b, cstr(m.markerId))
                 jsMod.setValue(b + 8, m.clipPositionOffset, "double")
-                jsSetI32(b + 16, m.referenceType.nativeValue)
+                jsSetI32(b + 16, m.referenceType)
                 jsSetI32(b + 20, cstr(m.referenceClipId))
                 jsSetI32(b + 24, cstr(m.referenceMarkerId))
                 jsSetI32(b + 28, cstr(m.name))
@@ -857,7 +857,7 @@ class JsAppModel internal constructor(internal val handle: Int) : AppModel {
                 val base = ptr + i * JsGraphConnectionSize
                 GraphConnection(
                     id = (jsMod.getValue(base, "i64") as? Number)?.toLong() ?: 0L,
-                    busType = GraphBusType.fromNative(jsMod.getValue(base + 8, "i32") as Int),
+                    busType = (jsMod.getValue(base + 8, "i32") as Int),
                     source = jsReadEndpoint(base + 12),
                     target = jsReadEndpoint(base + 12 + JsGraphEndpointSize)
                 )
@@ -880,7 +880,7 @@ class JsAppModel internal constructor(internal val handle: Int) : AppModel {
                 val base = busPtr + i * JsGraphAudioBusSize
                 GraphAudioBus(
                     name = jsStrAt(base),
-                    role = AudioBusRole.fromNative(jsMod.getValue(base + 4, "i32") as Int),
+                    role = (jsMod.getValue(base + 4, "i32") as Int),
                     enabled = (jsMod.getValue(base + 8, "i8") as Int) != 0,
                     channelLayoutName = jsStrAt(base + 12),
                     channelCount = (jsMod.getValue(base + 16, "i32") as Int).toUInt()
@@ -921,7 +921,7 @@ class JsAppModel internal constructor(internal val handle: Int) : AppModel {
     override fun connectTrackGraph(trackIndex: Int, connection: GraphConnection): OpResult =
         withWasmMem(JsGraphConnectionSize) { c ->
             jsMod.setValue(c, js("BigInt")(connection.id.toString()), "i64")
-            jsMod.setValue(c + 8, connection.busType.nativeValue, "i32")
+            jsMod.setValue(c + 8, connection.busType, "i32")
             withJsTwoCStrings(connection.source.nodeId, connection.target.nodeId) { src, tgt ->
                 jsWriteEndpoint(c + 12, connection.source, src)
                 jsWriteEndpoint(c + 12 + JsGraphEndpointSize, connection.target, tgt)
@@ -961,7 +961,7 @@ class JsAppModel internal constructor(internal val handle: Int) : AppModel {
                         ClipMarkerData(
                             markerId = jsStrAt(b),
                             clipPositionOffset = jsMod.getValue(b + 8, "double") as Double,
-                            referenceType = WarpReferenceType.fromNative(jsMod.getValue(b + 16, "i32") as Int),
+                            referenceType = (jsMod.getValue(b + 16, "i32") as Int),
                             referenceClipId = jsStrAt(b + 20),
                             referenceMarkerId = jsStrAt(b + 24),
                             name = jsStrAt(b + 28)
@@ -972,7 +972,7 @@ class JsAppModel internal constructor(internal val handle: Int) : AppModel {
                         AudioWarpPointData(
                             clipPositionOffset = jsMod.getValue(b, "double") as Double,
                             speedRatio = jsMod.getValue(b + 8, "double") as Double,
-                            referenceType = WarpReferenceType.fromNative(jsMod.getValue(b + 16, "i32") as Int),
+                            referenceType = (jsMod.getValue(b + 16, "i32") as Int),
                             referenceClipId = jsStrAt(b + 20),
                             referenceMarkerId = jsStrAt(b + 24)
                         )
@@ -998,7 +998,7 @@ class JsAppModel internal constructor(internal val handle: Int) : AppModel {
             val b = mBuf + i * JsClipMarkerSize
             jsMod.setValue(b, cstr(m.markerId), "i32")
             jsMod.setValue(b + 8, m.clipPositionOffset, "double")
-            jsMod.setValue(b + 16, m.referenceType.nativeValue, "i32")
+            jsMod.setValue(b + 16, m.referenceType, "i32")
             jsMod.setValue(b + 20, cstr(m.referenceClipId), "i32")
             jsMod.setValue(b + 24, cstr(m.referenceMarkerId), "i32")
             jsMod.setValue(b + 28, cstr(m.name), "i32")
@@ -1008,7 +1008,7 @@ class JsAppModel internal constructor(internal val handle: Int) : AppModel {
             val b = wBuf + i * JsWarpPointSize
             jsMod.setValue(b, w.clipPositionOffset, "double")
             jsMod.setValue(b + 8, w.speedRatio, "double")
-            jsMod.setValue(b + 16, w.referenceType.nativeValue, "i32")
+            jsMod.setValue(b + 16, w.referenceType, "i32")
             jsMod.setValue(b + 20, cstr(w.referenceClipId), "i32")
             jsMod.setValue(b + 24, cstr(w.referenceMarkerId), "i32")
         }
@@ -1036,7 +1036,7 @@ private const val JsAppRenderStatusSize = 32
 private fun jsReadClipMarker(p: Int) = ClipMarkerData(
     markerId = jsStrAt(p),
     clipPositionOffset = jsMod.getValue(p + 8, "double") as Double,
-    referenceType = WarpReferenceType.fromNative(jsMod.getValue(p + 16, "i32") as Int),
+    referenceType = (jsMod.getValue(p + 16, "i32") as Int),
     referenceClipId = jsStrAt(p + 20),
     referenceMarkerId = jsStrAt(p + 24),
     name = jsStrAt(p + 28)
@@ -1096,7 +1096,7 @@ private fun jsStrAt(ptr: Int): String {
 }
 
 private fun jsReadEndpoint(ptr: Int) = GraphEndpoint(
-    GraphEndpointType.fromNative(jsMod.getValue(ptr, "i32") as Int),
+    (jsMod.getValue(ptr, "i32") as Int),
     jsStrAt(ptr + 4),
     jsMod.getValue(ptr + 8, "i32") as Int,
     (jsMod.getValue(ptr + 12, "i32") as Int).toUInt()
@@ -1104,7 +1104,7 @@ private fun jsReadEndpoint(ptr: Int) = GraphEndpoint(
 
 /** [nodeIdPtr] must outlive the call the struct is passed to. */
 private fun jsWriteEndpoint(ptr: Int, e: GraphEndpoint, nodeIdPtr: Int) {
-    jsMod.setValue(ptr, e.type.nativeValue, "i32")
+    jsMod.setValue(ptr, e.type, "i32")
     jsMod.setValue(ptr + 4, nodeIdPtr, "i32")
     jsMod.setValue(ptr + 8, e.instanceId, "i32")
     jsMod.setValue(ptr + 12, e.busIndex.toInt(), "i32")
@@ -1318,8 +1318,8 @@ class JsPianoRollSession internal constructor(private val handle: Int) : PianoRo
         jsMod._uapmd_piano_roll_session_select_note(handle, index, additive, toggle)
     }
 
-    override fun performAction(action: PianoRollAction, pasteSeconds: Double) {
-        jsMod._uapmd_piano_roll_session_perform_action(handle, action.nativeValue, pasteSeconds)
+    override fun performAction(action: Int, pasteSeconds: Double) {
+        jsMod._uapmd_piano_roll_session_perform_action(handle, action, pasteSeconds)
     }
 
     override fun createNote(startSeconds: Double, durationSeconds: Double, note: Int, velocity: Float) {

@@ -10,7 +10,7 @@ interface PluginInstance {
     fun startProcessing(): Int
     fun stopProcessing(): Int
     /** Select while processing is stopped, before [startProcessing]. */
-    var audioProcessingMode: AudioProcessingMode
+    var audioProcessingMode: Int
 
     val latencyInSamples: UInt
     val tailLengthInSeconds: Double
@@ -32,8 +32,8 @@ interface PluginInstance {
 
     fun saveStateSync(): ByteArray
     fun loadStateSync(data: ByteArray)
-    fun requestState(ctx: StateContextType, includeUiState: Boolean, callback: (ByteArray?, String?) -> Unit)
-    fun loadState(data: ByteArray, ctx: StateContextType, includeUiState: Boolean, callback: (String?) -> Unit)
+    fun requestState(ctx: Int, includeUiState: Boolean, callback: (ByteArray?, String?) -> Unit)
+    fun loadState(data: ByteArray, ctx: Int, includeUiState: Boolean, callback: (String?) -> Unit)
 
     val uiCapabilities: PluginUiCapabilities
     val hasUiSupport: Boolean get() = uiCapabilities.hasUiSupport
@@ -67,10 +67,10 @@ sealed interface PluginUiHost {
     data class WebEmbedded(val containerId: String) : PluginUiHost
 }
 
-enum class PluginUiPresentationRole {
-    COMPACT,
-    FULL,
-    AUXILIARY
+object PluginUiPresentationRole {
+    const val COMPACT: Int = 0
+    const val FULL: Int = 1
+    const val AUXILIARY: Int = 2
 }
 
 enum class PluginUiPresentationMode {
@@ -80,7 +80,7 @@ enum class PluginUiPresentationMode {
 
 data class PluginUiPresentationRequest(
     val host: PluginUiHost = PluginUiHost.FloatingWindow,
-    val role: PluginUiPresentationRole = PluginUiPresentationRole.FULL,
+    val role: Int = PluginUiPresentationRole.FULL,
     val resizeHandler: ((UInt, UInt) -> Boolean)? = null
 ) {
     val mode: PluginUiPresentationMode
@@ -92,7 +92,7 @@ data class PluginUiPresentationRequest(
 
 interface PluginUiPresentation {
     val host: PluginUiHost
-    val role: PluginUiPresentationRole
+    val role: Int
     val mode: PluginUiPresentationMode
     val isVisible: Boolean
     val canResize: Boolean

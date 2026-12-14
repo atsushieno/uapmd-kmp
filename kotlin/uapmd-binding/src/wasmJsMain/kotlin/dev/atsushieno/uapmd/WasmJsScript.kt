@@ -78,15 +78,10 @@ private fun wasmStrOrNull(ptr: Int): String? {
 class WasmJsMcpServer internal constructor(internal val handle: Int) : McpServer {
     override fun start() = wasmMod.uapmdMcpServerStart(handle)
     override fun stop() = wasmMod.uapmdMcpServerStop(handle)
-    override val mode: McpMode
-        get() = if (wasmMod.uapmdMcpServerMode(handle) == 0) McpMode.Server else McpMode.Client
-    override val connectionState: McpState
-        get() = when (wasmMod.uapmdMcpServerConnectionState(handle)) {
-            1 -> McpState.Connecting
-            2 -> McpState.Connected
-            3 -> McpState.Error
-            else -> McpState.Idle
-        }
+    override val mode: Int
+        get() = wasmMod.uapmdMcpServerMode(handle)
+    override val connectionState: Int
+        get() = wasmMod.uapmdMcpServerConnectionState(handle)
     override val port: Int get() = wasmMod.uapmdMcpServerPort(handle)
     override val statusMessage: String
         get() = wasmMod.uapmdMcpServerStatusMessage(handle)

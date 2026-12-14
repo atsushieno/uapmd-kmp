@@ -91,15 +91,10 @@ private fun jsStrOrNull(ptr: Int): String? {
 class JsMcpServer internal constructor(internal val handle: Int) : McpServer {
     override fun start() { jsMod._uapmd_mcp_server_start(handle) }
     override fun stop() { jsMod._uapmd_mcp_server_stop(handle) }
-    override val mode: McpMode
-        get() = if ((jsMod._uapmd_mcp_server_mode(handle) as Int) == 0) McpMode.Server else McpMode.Client
-    override val connectionState: McpState
-        get() = when (jsMod._uapmd_mcp_server_connection_state(handle) as Int) {
-            1 -> McpState.Connecting
-            2 -> McpState.Connected
-            3 -> McpState.Error
-            else -> McpState.Idle
-        }
+    override val mode: Int
+        get() = jsMod._uapmd_mcp_server_mode(handle) as Int
+    override val connectionState: Int
+        get() = jsMod._uapmd_mcp_server_connection_state(handle) as Int
     override val port: Int get() = jsMod._uapmd_mcp_server_port(handle) as Int
     override val statusMessage: String
         get() = (jsMod._uapmd_mcp_server_status_message(handle) as Int)

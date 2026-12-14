@@ -43,9 +43,9 @@ class JvmAppModel internal constructor(
     // ── Plugin scanning ─────────────────────────────────────────────────────
 
     override fun performPluginScanning(
-        forceRescan: Boolean, mode: ScanMode, remoteTimeoutSeconds: Double, requireFastScanning: Boolean
+        forceRescan: Boolean, request: Int, remoteTimeoutSeconds: Double, requireFastScanning: Boolean
     ) = lib.uapmd_app_perform_plugin_scanning(
-        handle, forceRescan, if (mode == ScanMode.Remote) 1 else 0, remoteTimeoutSeconds, requireFastScanning
+        handle, forceRescan, request, remoteTimeoutSeconds, requireFastScanning
     )
 
     override fun cancelPluginScanning() = lib.uapmd_app_cancel_plugin_scanning(handle)
@@ -199,8 +199,8 @@ class JvmAppModel internal constructor(
         lib.uapmd_app_create_plugin_instance(handle, format, pluginId, trackIndex, c, null, cb)
     }
 
-    override fun setAudioProcessingMode(instanceId: Int, mode: AudioProcessingMode): OpResult {
-        val r = lib.uapmd_app_set_audio_processing_mode(handle, instanceId, mode.nativeValue)
+    override fun setAudioProcessingMode(instanceId: Int, mode: Int): OpResult {
+        val r = lib.uapmd_app_set_audio_processing_mode(handle, instanceId, mode)
         return OpResult(r.success != 0.toByte(), r.error)
     }
 
@@ -650,7 +650,7 @@ class JvmAppModel internal constructor(
             val c = UapmdGraphConnection(r.connections!!.share(i * stride))
             GraphConnection(
                 id = c.id,
-                busType = GraphBusType.fromNative(c.bus_type),
+                busType = c.bus_type,
                 source = c.source.toKotlin(),
                 target = c.target.toKotlin()
             )
@@ -668,7 +668,7 @@ class JvmAppModel internal constructor(
             val b = UapmdGraphAudioBus(r.audio_buses!!.share(i * busStride))
             GraphAudioBus(
                 name = b.name.orEmpty(),
-                role = AudioBusRole.fromNative(b.role),
+                role = b.role,
                 enabled = b.enabled != 0.toByte(),
                 channelLayoutName = b.channel_layout_name.orEmpty(),
                 channelCount = b.channel_count.toUInt()
@@ -748,23 +748,23 @@ class JvmAppModel internal constructor(
 private fun UapmdAudioWarpPoint.toKotlinWarp() = AudioWarpPointData(
     clipPositionOffset = clip_position_offset,
     speedRatio = speed_ratio,
-    referenceType = WarpReferenceType.fromNative(reference_type),
+    referenceType = reference_type,
     referenceClipId = reference_clip_id ?: "",
     referenceMarkerId = reference_marker_id ?: ""
 )
 
 private fun UapmdGraphEndpoint.toKotlin() =
-    GraphEndpoint(GraphEndpointType.fromNative(type), node_id.orEmpty(), instance_id, bus_index.toUInt())
+    GraphEndpoint(type, node_id.orEmpty(), instance_id, bus_index.toUInt())
 
 internal fun GraphConnection.toJvmStruct() = UapmdGraphConnection().apply {
     id = this@toJvmStruct.id
-    bus_type = busType.nativeValue
+    bus_type = busType
     source = this@toJvmStruct.source.toNative()
     target = this@toJvmStruct.target.toNative()
 }
 
 private fun GraphEndpoint.toNative() = UapmdGraphEndpoint().also {
-    it.type = type.nativeValue
+    it.type = type
     it.node_id = nodeId.ifEmpty { null }
     it.instance_id = instanceId
     it.bus_index = busIndex.toInt()
@@ -925,8 +925,8 @@ class JvmPianoRollSession internal constructor(private val handle: Pointer) : Pi
     override fun selectNote(index: Int, additive: Boolean, toggle: Boolean) =
         lib.uapmd_piano_roll_session_select_note(handle, index, additive, toggle)
 
-    override fun performAction(action: PianoRollAction, pasteSeconds: Double) =
-        lib.uapmd_piano_roll_session_perform_action(handle, action.nativeValue, pasteSeconds)
+    override fun performAction(action: Int, pasteSeconds: Double) =
+        lib.uapmd_piano_roll_session_perform_action(handle, action, pasteSeconds)
 
     override fun createNote(startSeconds: Double, durationSeconds: Double, note: Int, velocity: Float) =
         lib.uapmd_piano_roll_session_create_note(handle, startSeconds, durationSeconds, note.toByte(), velocity)

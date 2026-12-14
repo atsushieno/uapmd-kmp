@@ -268,9 +268,9 @@ class WasmJsJsfxPluginFormat internal constructor(internal val handle: Int) : Js
             cStr(wasmMod.uapmdJsfxFormatGetDefaultSearchPath(handle, it))
         }
 
-    override var duplicateListing: JsfxDuplicateListing
-        get() = JsfxDuplicateListing.fromNative(wasmMod.uapmdJsfxFormatDuplicateListing(handle))
-        set(value) = wasmMod.uapmdJsfxFormatSetDuplicateListing(handle, value.nativeValue)
+    override var duplicateListing: Int
+        get() = wasmMod.uapmdJsfxFormatDuplicateListing(handle)
+        set(value) = wasmMod.uapmdJsfxFormatSetDuplicateListing(handle, value)
 }
 
 private fun readImportResult(p: Int) = JsfxImportResult(

@@ -370,7 +370,7 @@ private fun ClipRow(
     val scope = rememberCoroutineScope()
 
     /** One command carries anchor, origin and offset together. */
-    fun applyAnchor(referenceId: String, origin: AnchorOrigin, offsetSeconds: Double) {
+    fun applyAnchor(referenceId: String, origin: Int, offsetSeconds: Double) {
         val type = when {
             referenceId.isEmpty() -> TimeReferenceType.ContainerStart
             origin == AnchorOrigin.End -> TimeReferenceType.ContainerEnd
@@ -416,10 +416,10 @@ private fun ClipRow(
                 onClick = { open = true },
                 enabled = clip.anchorReferenceId.isNotEmpty(),
                 contentPadding = CompactPadding
-            ) { Text(clip.anchorOrigin.name, style = MaterialTheme.typography.labelSmall) }
+            ) { Text(anchorOriginLabel(clip.anchorOrigin), style = MaterialTheme.typography.labelSmall) }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                AnchorOrigin.entries.forEach { origin ->
-                    DropdownMenuItem(text = { Text(origin.name) }, onClick = {
+                anchorOrigins.forEach { origin ->
+                    DropdownMenuItem(text = { Text(anchorOriginLabel(origin)) }, onClick = {
                         open = false
                         applyAnchor(clip.anchorReferenceId, origin, clip.anchorOffsetSamples / sampleRate)
                     })

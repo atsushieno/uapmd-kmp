@@ -43,9 +43,9 @@ class JvmPluginInstance internal constructor(
     override fun startProcessing(): Int = lib.uapmd_instance_start_processing(handle)
     override fun stopProcessing(): Int = lib.uapmd_instance_stop_processing(handle)
 
-    override var audioProcessingMode: AudioProcessingMode
-        get() = AudioProcessingMode.fromNative(lib.uapmd_instance_get_audio_processing_mode(handle))
-        set(value) { lib.uapmd_instance_set_audio_processing_mode(handle, value.nativeValue) }
+    override var audioProcessingMode: Int
+        get() = lib.uapmd_instance_get_audio_processing_mode(handle)
+        set(value) { lib.uapmd_instance_set_audio_processing_mode(handle, value) }
 
     override val latencyInSamples: UInt get() = lib.uapmd_instance_latency_in_samples(handle).toUInt()
     override val tailLengthInSeconds: Double get() = lib.uapmd_instance_tail_length_in_seconds(handle)
@@ -126,7 +126,7 @@ class JvmPluginInstance internal constructor(
         lib.uapmd_instance_load_state_sync(handle, data, data.size.toLong())
 
     override fun requestState(
-        ctx: StateContextType,
+        ctx: Int,
         includeUiState: Boolean,
         callback: (ByteArray?, String?) -> Unit
     ) {
@@ -137,19 +137,19 @@ class JvmPluginInstance internal constructor(
                 callback(data, error)
             }
         }
-        lib.uapmd_instance_request_state(handle, ctx.toJvmInt(), includeUiState, null, cb)
+        lib.uapmd_instance_request_state(handle, ctx, includeUiState, null, cb)
     }
 
     override fun loadState(
         data: ByteArray,
-        ctx: StateContextType,
+        ctx: Int,
         includeUiState: Boolean,
         callback: (String?) -> Unit
     ) {
         val cb = object : LoadStateCb {
             override fun invoke(error: String?, userData: Pointer?) = callback(error)
         }
-        lib.uapmd_instance_load_state(handle, data, data.size.toLong(), ctx.toJvmInt(), includeUiState, null, cb)
+        lib.uapmd_instance_load_state(handle, data, data.size.toLong(), ctx, includeUiState, null, cb)
     }
 
     // Built once: the host installs callbacks on it, and a fresh wrapper each time would
@@ -203,11 +203,7 @@ class JvmPluginInstance internal constructor(
                     web_container_id = host.containerId
                 }
             }
-            role = when (request.role) {
-                PluginUiPresentationRole.COMPACT -> 0
-                PluginUiPresentationRole.FULL -> 1
-                PluginUiPresentationRole.AUXILIARY -> 2
-            }
+            role = request.role
             write()
         }
         val presentationHandle = runOnJvmNativeUiThread {
@@ -238,7 +234,7 @@ class JvmPluginInstance internal constructor(
         private var closed = false
 
         override val host: PluginUiHost get() = request.host
-        override val role: PluginUiPresentationRole get() = request.role
+        override val role: Int get() = request.role
         override val mode: PluginUiPresentationMode get() = request.mode
         override val isVisible: Boolean
             get() = runOnJvmNativeUiThread { lib.uapmd_ui_presentation_is_visible(presentationHandle) }

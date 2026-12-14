@@ -31,9 +31,9 @@ interface SequencerEngine {
     fun trackOutputBusRoute(trackIndex: Int, bus: UInt): String
 
     /** `FrozenTrackManager::freezePolicyForTrack` — what the user asked for. */
-    fun trackFreezePolicy(trackIndex: Int): FreezePolicy
+    fun trackFreezePolicy(trackIndex: Int): Int
     /** `FrozenTrackManager::runtimeStateForTrack` — what the engine is doing. */
-    fun trackFreezeState(trackIndex: Int): FreezeRuntimeState
+    fun trackFreezeState(trackIndex: Int): Int
     /**
      * Progress of the track's freeze render, or null when it is not rendering.
      * `FrozenTrackManager::renderProgressForTrack` returns an optional for the
@@ -98,7 +98,7 @@ interface SequencerEngine {
      * false for [restartProcessing] only when the caller already owns a stopped plug-in lifecycle
      * (engine disabled).
      */
-    fun setAudioProcessingMode(instanceId: Int, mode: AudioProcessingMode, restartProcessing: Boolean = true): Int
+    fun setAudioProcessingMode(instanceId: Int, mode: Int, restartProcessing: Boolean = true): Int
     fun setActive(active: Boolean)
     fun setExternalPump(enabled: Boolean)
 
@@ -194,12 +194,10 @@ interface SequencerEngine {
     }
 }
 
-enum class AudioWorkerFault(val nativeValue: Int) {
-    None(0), DeadlineExceeded(1), PluginFailure(2);
-
-    companion object {
-        fun fromNative(v: Int): AudioWorkerFault = entries.firstOrNull { it.nativeValue == v } ?: None
-    }
+object AudioWorkerFault {
+    const val None: Int = 0
+    const val DeadlineExceeded: Int = 1
+    const val PluginFailure: Int = 2
 }
 
 /**
@@ -215,7 +213,7 @@ interface AudioWorkers {
     /** `AudioWorkers::wait()`, renamed because `wait()` is final on `java.lang.Object`. */
     fun waitForWorkers()
     /** Anything but [AudioWorkerFault.None] stops the engine until the fault is reset. */
-    val fault: AudioWorkerFault
+    val fault: Int
     fun resetFault()
 }
 
@@ -339,21 +337,16 @@ interface RealtimeSequencer : AutoCloseable {
     ): Boolean
 }
 
-enum class FreezePolicy(val nativeValue: Int) {
-    Off(0), On(1);
-
-    companion object {
-        fun fromNative(v: Int): FreezePolicy = entries.firstOrNull { it.nativeValue == v } ?: Off
-    }
+object FreezePolicy {
+    const val Off: Int = 0
+    const val On: Int = 1
 }
 
-enum class FreezeRuntimeState(val nativeValue: Int) {
-    Live(0), Rendering(1), Frozen(2), Error(3);
-
-    companion object {
-        fun fromNative(v: Int): FreezeRuntimeState =
-            entries.firstOrNull { it.nativeValue == v } ?: Live
-    }
+object FreezeRuntimeState {
+    const val Live: Int = 0
+    const val Rendering: Int = 1
+    const val Frozen: Int = 2
+    const val Error: Int = 3
 }
 
 /** `uapmd::SequencerTransportTransition` values. */

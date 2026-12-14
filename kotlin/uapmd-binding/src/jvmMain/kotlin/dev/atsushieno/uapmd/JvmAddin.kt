@@ -60,7 +60,7 @@ class JvmAddinManager internal constructor(
                 path = out.path ?: "",
                 libraryPath = out.library_path ?: "",
                 builtIn = out.built_in != 0.toByte(),
-                state = AddinState.fromNative(out.state),
+                state = out.state,
                 message = out.message ?: ""
             )
         }

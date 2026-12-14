@@ -45,15 +45,10 @@ class AndroidJsRuntime internal constructor(internal val handle: Long) : JsRunti
 class AndroidMcpServer internal constructor(internal val handle: Long) : McpServer {
     override fun start() = JniBridge.uapmdMcpServerStart(handle)
     override fun stop() = JniBridge.uapmdMcpServerStop(handle)
-    override val mode: McpMode
-        get() = if (JniBridge.uapmdMcpServerMode(handle) == 0) McpMode.Server else McpMode.Client
-    override val connectionState: McpState
-        get() = when (JniBridge.uapmdMcpServerConnectionState(handle)) {
-            1 -> McpState.Connecting
-            2 -> McpState.Connected
-            3 -> McpState.Error
-            else -> McpState.Idle
-        }
+    override val mode: Int
+        get() = JniBridge.uapmdMcpServerMode(handle)
+    override val connectionState: Int
+        get() = JniBridge.uapmdMcpServerConnectionState(handle)
     override val port: Int get() = JniBridge.uapmdMcpServerPort(handle)
     override val statusMessage: String get() = JniBridge.uapmdMcpServerStatusMessage(handle)
     override fun processMainThreadQueue() = JniBridge.uapmdMcpServerProcessMainThreadQueue(handle)

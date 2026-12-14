@@ -32,7 +32,7 @@ internal class AndroidDocumentEventCallback(private val listener: ProjectDocumen
         hasTrackIndex: Boolean, trackIndex: Int, hasClipNumericId: Boolean, clipNumericId: Int
     ) = dispatchProjectDocumentEvent(listener, kind) {
         ProjectDocumentEvent(
-            kind = ProjectDocumentEventKind.fromNative(kind) ?: error("unknown project document event kind $kind"),
+            kind = kind,
             type = type ?: "",
             revision = revision.toULong(),
             previousRevision = previousRevision.toULong(),

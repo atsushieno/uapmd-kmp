@@ -41,10 +41,10 @@ class NativeAppModel internal constructor(
     // ── Plugin scanning ─────────────────────────────────────────────────────
 
     override fun performPluginScanning(
-        forceRescan: Boolean, mode: ScanMode, remoteTimeoutSeconds: Double, requireFastScanning: Boolean
+        forceRescan: Boolean, request: Int, remoteTimeoutSeconds: Double, requireFastScanning: Boolean
     ) = uapmd_app_perform_plugin_scanning(
         handle, forceRescan,
-        if (mode == ScanMode.Remote) UAPMD_PLUGIN_SCAN_REMOTE_PROCESS else UAPMD_PLUGIN_SCAN_IN_PROCESS,
+        request.toUInt(),
         remoteTimeoutSeconds, requireFastScanning
     )
 
@@ -193,8 +193,8 @@ class NativeAppModel internal constructor(
         )
     }
 
-    override fun setAudioProcessingMode(instanceId: Int, mode: AudioProcessingMode): OpResult =
-        uapmd_app_set_audio_processing_mode(handle, instanceId, mode.nativeValue.toUInt()).useContents {
+    override fun setAudioProcessingMode(instanceId: Int, mode: Int): OpResult =
+        uapmd_app_set_audio_processing_mode(handle, instanceId, mode.toUInt()).useContents {
             OpResult(success, error?.toKString())
         }
 
@@ -643,7 +643,7 @@ class NativeAppModel internal constructor(
                 val c = connections!![i]
                 GraphConnection(
                     id = c.id,
-                    busType = GraphBusType.fromNative(c.bus_type.toInt()),
+                    busType = c.bus_type.toInt(),
                     source = c.source.readValue().useContents { toKotlinEndpoint() },
                     target = c.target.readValue().useContents { toKotlinEndpoint() }
                 )
@@ -659,7 +659,7 @@ class NativeAppModel internal constructor(
                 val b = audio_buses!![i]
                 GraphAudioBus(
                     name = b.name?.toKString().orEmpty(),
-                    role = AudioBusRole.fromNative(b.role.toInt()),
+                    role = b.role.toInt(),
                     enabled = b.enabled,
                     channelLayoutName = b.channel_layout_name?.toKString().orEmpty(),
                     channelCount = b.channel_count
@@ -698,13 +698,13 @@ class NativeAppModel internal constructor(
     override fun connectTrackGraph(trackIndex: Int, connection: GraphConnection): OpResult = memScoped {
         val c = alloc<uapmd_graph_connection_t>()
         c.id = connection.id
-        c.bus_type = connection.busType.nativeValue.toUInt()
-        c.source.type = connection.source.type.nativeValue.toUInt()
+        c.bus_type = connection.busType.toUInt()
+        c.source.type = connection.source.type.toUInt()
         // The node ids live in this memScoped block, which outlives the call.
         c.source.node_id = connection.source.nodeId.cstr.ptr
         c.source.instance_id = connection.source.instanceId
         c.source.bus_index = connection.source.busIndex
-        c.target.type = connection.target.type.nativeValue.toUInt()
+        c.target.type = connection.target.type.toUInt()
         c.target.node_id = connection.target.nodeId.cstr.ptr
         c.target.instance_id = connection.target.instanceId
         c.target.bus_index = connection.target.busIndex
@@ -728,7 +728,7 @@ class NativeAppModel internal constructor(
                 ClipMarkerData(
                     markerId = m.marker_id?.toKString() ?: "",
                     clipPositionOffset = m.clip_position_offset,
-                    referenceType = WarpReferenceType.fromNative(m.reference_type.toInt()),
+                    referenceType = m.reference_type.toInt(),
                     referenceClipId = m.reference_clip_id?.toKString() ?: "",
                     referenceMarkerId = m.reference_marker_id?.toKString() ?: "",
                     name = m.name?.toKString() ?: ""
@@ -739,7 +739,7 @@ class NativeAppModel internal constructor(
                 AudioWarpPointData(
                     clipPositionOffset = w.clip_position_offset,
                     speedRatio = w.speed_ratio,
-                    referenceType = WarpReferenceType.fromNative(w.reference_type.toInt()),
+                    referenceType = w.reference_type.toInt(),
                     referenceClipId = w.reference_clip_id?.toKString() ?: "",
                     referenceMarkerId = w.reference_marker_id?.toKString() ?: ""
                 )
@@ -755,7 +755,7 @@ class NativeAppModel internal constructor(
         markers.forEachIndexed { i, d ->
             m[i].marker_id = d.markerId.cstr.ptr
             m[i].clip_position_offset = d.clipPositionOffset
-            m[i].reference_type = d.referenceType.nativeValue.toUInt()
+            m[i].reference_type = d.referenceType.toUInt()
             m[i].reference_clip_id = d.referenceClipId.cstr.ptr
             m[i].reference_marker_id = d.referenceMarkerId.cstr.ptr
             m[i].name = d.name.cstr.ptr
@@ -764,7 +764,7 @@ class NativeAppModel internal constructor(
         warps.forEachIndexed { i, d ->
             w[i].clip_position_offset = d.clipPositionOffset
             w[i].speed_ratio = d.speedRatio
-            w[i].reference_type = d.referenceType.nativeValue.toUInt()
+            w[i].reference_type = d.referenceType.toUInt()
             w[i].reference_clip_id = d.referenceClipId.cstr.ptr
             w[i].reference_marker_id = d.referenceMarkerId.cstr.ptr
         }
@@ -778,7 +778,7 @@ class NativeAppModel internal constructor(
 
 private fun uapmd_graph_endpoint_t.toKotlinEndpoint() =
     GraphEndpoint(
-        GraphEndpointType.fromNative(type.toInt()),
+        type.toInt(),
         node_id?.toKString().orEmpty(),
         instance_id,
         bus_index
@@ -973,8 +973,8 @@ class NativePianoRollSession internal constructor(
     override fun selectNote(index: Int, additive: Boolean, toggle: Boolean) =
         uapmd_piano_roll_session_select_note(handle, index, additive, toggle)
 
-    override fun performAction(action: PianoRollAction, pasteSeconds: Double) =
-        uapmd_piano_roll_session_perform_action(handle, action.nativeValue.toUInt(), pasteSeconds)
+    override fun performAction(action: Int, pasteSeconds: Double) =
+        uapmd_piano_roll_session_perform_action(handle, action.toUInt(), pasteSeconds)
 
     override fun createNote(startSeconds: Double, durationSeconds: Double, note: Int, velocity: Float) =
         uapmd_piano_roll_session_create_note(handle, startSeconds, durationSeconds, note.toUByte(), velocity)

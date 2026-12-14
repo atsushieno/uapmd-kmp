@@ -64,7 +64,7 @@ import dev.atsushieno.uapmd.MidiNoteData
 import dev.atsushieno.uapmd.RenderToFileSettings
 import dev.atsushieno.uapmd.PluginInstanceConfig
 import dev.atsushieno.uapmd.PluginInstanceResult
-import dev.atsushieno.uapmd.ScanMode
+import dev.atsushieno.uapmd.PluginScanRequest
 import dev.atsushieno.uapmd.SlowScanProgress
 import dev.atsushieno.uapmd.TempoPoint
 import dev.atsushieno.uapmd.TimeSignaturePoint
@@ -306,7 +306,7 @@ class UapmdHost private constructor(val model: AppModel) {
      */
     fun scanPlugins(
         forceRescan: Boolean = true,
-        mode: ScanMode = if (platformSupportsRemoteScanner) ScanMode.Remote else ScanMode.InProcess,
+        mode: Int = if (platformSupportsRemoteScanner) PluginScanRequest.REMOTE_PROCESS else PluginScanRequest.IN_PROCESS,
         remoteTimeoutSeconds: Double = 20.0
     ) {
         offUiThread {
@@ -2023,9 +2023,9 @@ class UapmdHost private constructor(val model: AppModel) {
      * button appears dead and the state only appears later, when some unrelated
      * edit — moving a clip — invalidates the composition for its own reasons.
      */
-    var trackFreezePolicies by mutableStateOf<List<FreezePolicy>>(emptyList())
+    var trackFreezePolicies by mutableStateOf<List<Int>>(emptyList())
         private set
-    var trackFreezeStates by mutableStateOf<List<FreezeRuntimeState>>(emptyList())
+    var trackFreezeStates by mutableStateOf<List<Int>>(emptyList())
         private set
     var trackBusyFlags by mutableStateOf<List<Boolean>>(emptyList())
         private set

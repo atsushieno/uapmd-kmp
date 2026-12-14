@@ -68,7 +68,7 @@ internal val nativeDocumentEventTrampoline =
         val e = event?.pointed ?: return@staticCFunction
         dispatchProjectDocumentEvent(listener, e.kind) {
             ProjectDocumentEvent(
-                kind = ProjectDocumentEventKind.fromNative(e.kind) ?: error("unknown project document event kind ${e.kind}"),
+                kind = e.kind,
                 type = e.type?.toKString() ?: "",
                 revision = e.revision,
                 previousRevision = e.previous_revision,

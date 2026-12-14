@@ -82,10 +82,10 @@ class NativeTimelineTrack internal constructor(
                 muted               = c.muted,
                 name                = c.name?.toKString() ?: "",
                 filepath            = c.filepath?.toKString() ?: "",
-                clipType            = ClipType.fromNative(c.clip_type.toInt()),
+                clipType            = c.clip_type.toInt(),
                 referenceId         = c.reference_id?.toKString() ?: "",
                 anchorReferenceId   = c.anchor_reference_id?.toKString() ?: "",
-                anchorOrigin        = AnchorOrigin.fromNative(c.anchor_origin.toInt()),
+                anchorOrigin        = c.anchor_origin.toInt(),
                 anchorOffsetSamples = c.anchor_offset.samples,
                 sourceOffsetSamples = c.source_offset_samples
             )
@@ -208,27 +208,27 @@ class NativeTimelineFacade internal constructor(
 
     override fun <T> documentTransaction(block: () -> T): T = history.documentTransaction(block)
 
-    override fun removeClip(trackIndex: Int, clipId: Int, origin: MutationOrigin) =
+    override fun removeClip(trackIndex: Int, clipId: Int, origin: Int) =
         history.removeClip(trackIndex, clipId, origin)
 
-    override fun clearClipsFromTrack(trackIndex: Int, origin: MutationOrigin) =
+    override fun clearClipsFromTrack(trackIndex: Int, origin: Int) =
         history.clearClipsFromTrack(trackIndex, origin)
 
     override fun isClipEnabled(trackIndex: Int, clipId: Int) = history.isClipEnabled(trackIndex, clipId)
 
     override fun replaceMidiClipContent(
-        trackIndex: Int, clipId: Int, umpEvents: UIntArray, tickTimestamps: LongArray, origin: MutationOrigin
+        trackIndex: Int, clipId: Int, umpEvents: UIntArray, tickTimestamps: LongArray, origin: Int
     ) = history.replaceMidiClipContent(trackIndex, clipId, umpEvents, tickTimestamps, origin)
 
     override fun replaceAudioClipContent(
         trackIndex: Int, clipId: Int, filepath: String,
         markers: List<ClipMarkerData>, warps: List<AudioWarpPointData>,
-        masterMarkers: List<ClipMarkerData>, origin: MutationOrigin
+        masterMarkers: List<ClipMarkerData>, origin: Int
     ) = history.replaceAudioClipContent(trackIndex, clipId, filepath, markers, warps, masterMarkers, origin)
 
     override fun captureClipFragment(trackIndex: Int, clipId: Int) = history.captureClipFragment(trackIndex, clipId)
 
-    override fun attachClipFragment(trackIndex: Int, fragment: ClipFragment, idPolicy: ObjectIdPolicy) =
+    override fun attachClipFragment(trackIndex: Int, fragment: ClipFragment, idPolicy: Int) =
         history.attachClipFragment(trackIndex, fragment, idPolicy)
 
     override fun pasteClipFragment(trackIndex: Int, fragment: ClipFragment) =
@@ -241,25 +241,25 @@ class NativeTimelineFacade internal constructor(
         fragment: TrackFragment, options: TrackAttachOptions, callback: (Int, String?) -> Unit
     ) = history.attachTrackFragment(fragment, options, callback)
 
-    override fun addEmptyTrack(origin: MutationOrigin, callback: (Int, String?) -> Unit) =
+    override fun addEmptyTrack(origin: Int, callback: (Int, String?) -> Unit) =
         history.addEmptyTrack(origin, callback)
 
-    override fun removeTrack(trackIndex: Int, origin: MutationOrigin, callback: (Int, String?) -> Unit) =
+    override fun removeTrack(trackIndex: Int, origin: Int, callback: (Int, String?) -> Unit) =
         history.removeTrack(trackIndex, origin, callback)
 
-    override fun recordTrackAddition(trackIndex: Int, origin: MutationOrigin, callback: (Int, String?) -> Unit) =
+    override fun recordTrackAddition(trackIndex: Int, origin: Int, callback: (Int, String?) -> Unit) =
         history.recordTrackAddition(trackIndex, origin, callback)
 
-    override fun setPluginState(instanceId: Int, state: ByteArray, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
+    override fun setPluginState(instanceId: Int, state: ByteArray, origin: Int, completion: ((UndoResult) -> Unit)?) =
         history.setPluginState(instanceId, state, origin, completion)
 
-    override fun loadPluginPreset(instanceId: Int, presetIndex: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
+    override fun loadPluginPreset(instanceId: Int, presetIndex: Int, origin: Int, completion: ((UndoResult) -> Unit)?) =
         history.loadPluginPreset(instanceId, presetIndex, origin, completion)
 
-    override fun recordPluginInstanceAddition(instanceId: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
+    override fun recordPluginInstanceAddition(instanceId: Int, origin: Int, completion: ((UndoResult) -> Unit)?) =
         history.recordPluginInstanceAddition(instanceId, origin, completion)
 
-    override fun removePluginInstance(instanceId: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
+    override fun removePluginInstance(instanceId: Int, origin: Int, completion: ((UndoResult) -> Unit)?) =
         history.removePluginInstance(instanceId, origin, completion)
 
     override val hasPendingPluginMutations get() = history.hasPendingPluginMutations

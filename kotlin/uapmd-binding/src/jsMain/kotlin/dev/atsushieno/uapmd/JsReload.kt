@@ -45,7 +45,7 @@ private fun jsReadDocumentEvent(ptr: Int): ProjectDocumentEvent {
     fun bool(o: Int) = (jsMod.getValue(ptr + o, "i8") as Int) != 0
     val kind = i32(0)
     return ProjectDocumentEvent(
-        kind = ProjectDocumentEventKind.fromNative(kind) ?: error("unknown project document event kind $kind"),
+        kind = kind,
         type = jsCString(i32(4)) ?: "",
         revision = u64(8),
         previousRevision = u64(16),

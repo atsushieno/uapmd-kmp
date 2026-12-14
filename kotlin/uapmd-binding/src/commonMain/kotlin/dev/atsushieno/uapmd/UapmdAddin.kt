@@ -1,11 +1,11 @@
 package dev.atsushieno.uapmd
 
-enum class AddinState(val nativeValue: Int) {
-    Inactive(0), Initializing(1), Active(2), CleaningUp(3), Failed(4);
-
-    companion object {
-        fun fromNative(v: Int): AddinState = entries.firstOrNull { it.nativeValue == v } ?: Inactive
-    }
+object AddinState {
+    const val Inactive: Int = 0
+    const val Initializing: Int = 1
+    const val Active: Int = 2
+    const val CleaningUp: Int = 3
+    const val Failed: Int = 4
 }
 
 data class AddinInfo(
@@ -17,7 +17,7 @@ data class AddinInfo(
     /** Empty for built-in addins. */
     val libraryPath: String,
     val builtIn: Boolean,
-    val state: AddinState,
+    val state: Int,
     /** Failure detail, or empty. */
     val message: String
 )

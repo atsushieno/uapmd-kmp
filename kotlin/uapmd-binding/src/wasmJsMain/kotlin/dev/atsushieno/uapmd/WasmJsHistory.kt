@@ -256,7 +256,7 @@ private fun <T> withWasmMarkers(markers: List<ClipMarkerData>, block: (Int, Int)
             val b = base + i * WasmOff.MARKER_SIZE
             wasmSetI32(b + WasmOff.MARKER_ID, cstr(m.markerId))
             wasmSetF64(b + WasmOff.MARKER_OFFSET, m.clipPositionOffset)
-            wasmSetI32(b + WasmOff.MARKER_REF_TYPE, m.referenceType.nativeValue)
+            wasmSetI32(b + WasmOff.MARKER_REF_TYPE, m.referenceType)
             wasmSetI32(b + WasmOff.MARKER_REF_CLIP_ID, cstr(m.referenceClipId))
             wasmSetI32(b + WasmOff.MARKER_REF_MARKER_ID, cstr(m.referenceMarkerId))
             wasmSetI32(b + WasmOff.MARKER_NAME, cstr(m.name))
@@ -285,7 +285,7 @@ private fun <T> withWasmWarps(warps: List<AudioWarpPointData>, block: (Int, Int)
             val b = base + i * WasmOff.WARP_SIZE
             wasmSetF64(b + WasmOff.WARP_OFFSET, w.clipPositionOffset)
             wasmSetF64(b + WasmOff.WARP_SPEED_RATIO, w.speedRatio)
-            wasmSetI32(b + WasmOff.WARP_REF_TYPE, w.referenceType.nativeValue)
+            wasmSetI32(b + WasmOff.WARP_REF_TYPE, w.referenceType)
             wasmSetI32(b + WasmOff.WARP_REF_CLIP_ID, cstr(w.referenceClipId))
             wasmSetI32(b + WasmOff.WARP_REF_MARKER_ID, cstr(w.referenceMarkerId))
         }
@@ -299,7 +299,7 @@ private fun <T> withWasmWarps(warps: List<AudioWarpPointData>, block: (Int, Int)
 // ─── Struct decoders ─────────────────────────────────────────────────────────
 
 private fun decodeUndoResult(ptr: Int) = UndoResult(
-    UndoStatus.fromNative(wasmGetI32(ptr + WasmOff.RESULT_STATUS)),
+    wasmGetI32(ptr + WasmOff.RESULT_STATUS),
     wasmGetI32(ptr + WasmOff.RESULT_ERROR).let { if (it != 0) wasmMod.utf8ToString(it) else null }
 )
 
@@ -356,10 +356,10 @@ class WasmJsCommandManager internal constructor(private val handle: Int) : Comma
     override fun redo(completion: ((UndoResult) -> Unit)?) =
         wasmMod.uapmdCommandManagerRedo(handle, 0, undoCompletionPtr(completion))
 
-    override fun beginStep(description: String, origin: MutationOrigin, batching: StepEventBatching): UndoResult =
+    override fun beginStep(description: String, origin: Int, batching: Int): UndoResult =
         withWasmStruct(WasmOff.RESULT_SIZE) { out ->
             withCStringKt(description) { d ->
-                wasmMod.uapmdCommandManagerBeginStep(out, handle, d, origin.nativeValue, batching.nativeValue)
+                wasmMod.uapmdCommandManagerBeginStep(out, handle, d, origin, batching)
             }
             decodeUndoResult(out)
         }
@@ -370,10 +370,10 @@ class WasmJsCommandManager internal constructor(private val handle: Int) : Comma
     override fun cancelStep(completion: ((UndoResult) -> Unit)?) =
         wasmMod.uapmdCommandManagerCancelStep(handle, 0, undoCompletionPtr(completion))
 
-    override fun beginGesture(description: String, origin: MutationOrigin, batching: StepEventBatching): UndoResult =
+    override fun beginGesture(description: String, origin: Int, batching: Int): UndoResult =
         withWasmStruct(WasmOff.RESULT_SIZE) { out ->
             withCStringKt(description) { d ->
-                wasmMod.uapmdCommandManagerBeginGesture(out, handle, d, origin.nativeValue, batching.nativeValue)
+                wasmMod.uapmdCommandManagerBeginGesture(out, handle, d, origin, batching)
             }
             decodeUndoResult(out)
         }
@@ -403,125 +403,125 @@ class WasmJsCommandManager internal constructor(private val handle: Int) : Comma
 class WasmJsProjectCommands internal constructor(private val handle: Int) : ProjectCommands {
     override val history: CommandManager get() = WasmJsCommandManager(wasmMod.uapmdCommandsHistory(handle))
 
-    override fun setClipEnabled(trackIndex: Int, clipId: Int, enabled: Boolean, origin: MutationOrigin) =
-        wasmMod.uapmdCommandsSetClipEnabled(handle, trackIndex, clipId, enabled, origin.nativeValue)
+    override fun setClipEnabled(trackIndex: Int, clipId: Int, enabled: Boolean, origin: Int) =
+        wasmMod.uapmdCommandsSetClipEnabled(handle, trackIndex, clipId, enabled, origin)
 
-    override fun setClipAnchor(trackIndex: Int, clipId: Int, anchor: TimeReference, origin: MutationOrigin): Boolean =
+    override fun setClipAnchor(trackIndex: Int, clipId: Int, anchor: TimeReference, origin: Int): Boolean =
         withWasmStruct(WasmOff.TIMEREF_SIZE) { p ->
             withCStringKt(anchor.referenceId) { refPtr ->
-                wasmSetI32(p + WasmOff.TIMEREF_TYPE, anchor.type.nativeValue)
+                wasmSetI32(p + WasmOff.TIMEREF_TYPE, anchor.type)
                 wasmSetI32(p + WasmOff.TIMEREF_REFERENCE_ID, refPtr)
                 wasmSetF64(p + WasmOff.TIMEREF_OFFSET, anchor.offset)
-                wasmMod.uapmdCommandsSetClipAnchor(handle, trackIndex, clipId, p, origin.nativeValue)
+                wasmMod.uapmdCommandsSetClipAnchor(handle, trackIndex, clipId, p, origin)
             }
         }
 
-    override fun setClipGain(trackIndex: Int, clipId: Int, gain: Double, origin: MutationOrigin) =
-        wasmMod.uapmdCommandsSetClipGain(handle, trackIndex, clipId, gain, origin.nativeValue)
+    override fun setClipGain(trackIndex: Int, clipId: Int, gain: Double, origin: Int) =
+        wasmMod.uapmdCommandsSetClipGain(handle, trackIndex, clipId, gain, origin)
 
-    override fun setClipMuted(trackIndex: Int, clipId: Int, muted: Boolean, origin: MutationOrigin) =
-        wasmMod.uapmdCommandsSetClipMuted(handle, trackIndex, clipId, muted, origin.nativeValue)
+    override fun setClipMuted(trackIndex: Int, clipId: Int, muted: Boolean, origin: Int) =
+        wasmMod.uapmdCommandsSetClipMuted(handle, trackIndex, clipId, muted, origin)
 
-    override fun resizeClip(trackIndex: Int, clipId: Int, newDurationSamples: Long, origin: MutationOrigin) =
-        wasmCommandsResizeClip(wasmMod, handle, trackIndex, clipId, newDurationSamples.toString(), origin.nativeValue)
+    override fun resizeClip(trackIndex: Int, clipId: Int, newDurationSamples: Long, origin: Int) =
+        wasmCommandsResizeClip(wasmMod, handle, trackIndex, clipId, newDurationSamples.toString(), origin)
 
-    override fun trimClipStart(trackIndex: Int, clipId: Int, deltaSamples: Long, origin: MutationOrigin) =
-        wasmCommandsTrimClipStart(wasmMod, handle, trackIndex, clipId, deltaSamples.toString(), origin.nativeValue)
+    override fun trimClipStart(trackIndex: Int, clipId: Int, deltaSamples: Long, origin: Int) =
+        wasmCommandsTrimClipStart(wasmMod, handle, trackIndex, clipId, deltaSamples.toString(), origin)
 
-    override fun setClipName(trackIndex: Int, clipId: Int, name: String, origin: MutationOrigin) =
-        withCStringKt(name) { p -> wasmMod.uapmdCommandsSetClipName(handle, trackIndex, clipId, p, origin.nativeValue) }
+    override fun setClipName(trackIndex: Int, clipId: Int, name: String, origin: Int) =
+        withCStringKt(name) { p -> wasmMod.uapmdCommandsSetClipName(handle, trackIndex, clipId, p, origin) }
 
-    override fun setClipFilepath(trackIndex: Int, clipId: Int, filepath: String, origin: MutationOrigin) =
-        withCStringKt(filepath) { p -> wasmMod.uapmdCommandsSetClipFilepath(handle, trackIndex, clipId, p, origin.nativeValue) }
+    override fun setClipFilepath(trackIndex: Int, clipId: Int, filepath: String, origin: Int) =
+        withCStringKt(filepath) { p -> wasmMod.uapmdCommandsSetClipFilepath(handle, trackIndex, clipId, p, origin) }
 
-    override fun setClipNeedsFileSave(trackIndex: Int, clipId: Int, needsSave: Boolean, origin: MutationOrigin) =
-        wasmMod.uapmdCommandsSetClipNeedsFileSave(handle, trackIndex, clipId, needsSave, origin.nativeValue)
+    override fun setClipNeedsFileSave(trackIndex: Int, clipId: Int, needsSave: Boolean, origin: Int) =
+        wasmMod.uapmdCommandsSetClipNeedsFileSave(handle, trackIndex, clipId, needsSave, origin)
 
-    override fun setClipMarkers(trackIndex: Int, clipId: Int, markers: List<ClipMarkerData>, origin: MutationOrigin) =
+    override fun setClipMarkers(trackIndex: Int, clipId: Int, markers: List<ClipMarkerData>, origin: Int) =
         withWasmMarkers(markers) { ptr, count ->
-            wasmMod.uapmdCommandsSetClipMarkers(handle, trackIndex, clipId, ptr, count, origin.nativeValue)
+            wasmMod.uapmdCommandsSetClipMarkers(handle, trackIndex, clipId, ptr, count, origin)
         }
 
-    override fun setClipAudioWarps(trackIndex: Int, clipId: Int, warps: List<AudioWarpPointData>, origin: MutationOrigin) =
+    override fun setClipAudioWarps(trackIndex: Int, clipId: Int, warps: List<AudioWarpPointData>, origin: Int) =
         withWasmWarps(warps) { ptr, count ->
-            wasmMod.uapmdCommandsSetClipAudioWarps(handle, trackIndex, clipId, ptr, count, origin.nativeValue)
+            wasmMod.uapmdCommandsSetClipAudioWarps(handle, trackIndex, clipId, ptr, count, origin)
         }
 
-    override fun setTrackGain(trackIndex: Int, gain: Double, origin: MutationOrigin) =
-        wasmMod.uapmdCommandsSetTrackGain(handle, trackIndex, gain, origin.nativeValue)
+    override fun setTrackGain(trackIndex: Int, gain: Double, origin: Int) =
+        wasmMod.uapmdCommandsSetTrackGain(handle, trackIndex, gain, origin)
 
-    override fun setTrackMuted(trackIndex: Int, muted: Boolean, origin: MutationOrigin) =
-        wasmMod.uapmdCommandsSetTrackMuted(handle, trackIndex, muted, origin.nativeValue)
+    override fun setTrackMuted(trackIndex: Int, muted: Boolean, origin: Int) =
+        wasmMod.uapmdCommandsSetTrackMuted(handle, trackIndex, muted, origin)
 
-    override fun setTrackSolo(trackIndex: Int, solo: Boolean, origin: MutationOrigin) =
-        wasmMod.uapmdCommandsSetTrackSolo(handle, trackIndex, solo, origin.nativeValue)
+    override fun setTrackSolo(trackIndex: Int, solo: Boolean, origin: Int) =
+        wasmMod.uapmdCommandsSetTrackSolo(handle, trackIndex, solo, origin)
 
-    override fun setTrackProperties(trackIndex: Int, properties: TrackProperties, origin: MutationOrigin) =
+    override fun setTrackProperties(trackIndex: Int, properties: TrackProperties, origin: Int) =
         withCStringKt(properties.path) { p ->
             wasmMod.uapmdCommandsSetTrackProperties(handle, trackIndex, properties.color != null,
-                (properties.color ?: 0u).toInt(), p, properties.order, origin.nativeValue)
+                (properties.color ?: 0u).toInt(), p, properties.order, origin)
         }
 
-    override fun setTrackBypassed(trackIndex: Int, bypassed: Boolean, origin: MutationOrigin) =
-        wasmMod.uapmdCommandsSetTrackBypassed(handle, trackIndex, bypassed, origin.nativeValue)
+    override fun setTrackBypassed(trackIndex: Int, bypassed: Boolean, origin: Int) =
+        wasmMod.uapmdCommandsSetTrackBypassed(handle, trackIndex, bypassed, origin)
 
-    override fun setTrackFreezePolicyEnabled(trackIndex: Int, enabled: Boolean, origin: MutationOrigin) =
-        wasmMod.uapmdCommandsSetTrackFreezePolicyEnabled(handle, trackIndex, enabled, origin.nativeValue)
+    override fun setTrackFreezePolicyEnabled(trackIndex: Int, enabled: Boolean, origin: Int) =
+        wasmMod.uapmdCommandsSetTrackFreezePolicyEnabled(handle, trackIndex, enabled, origin)
 
-    override fun setPluginBypassed(instanceId: Int, bypassed: Boolean, origin: MutationOrigin) =
-        wasmMod.uapmdCommandsSetPluginBypassed(handle, instanceId, bypassed, origin.nativeValue)
+    override fun setPluginBypassed(instanceId: Int, bypassed: Boolean, origin: Int) =
+        wasmMod.uapmdCommandsSetPluginBypassed(handle, instanceId, bypassed, origin)
 
-    override fun setPluginParameterValue(instanceId: Int, parameterIndex: Int, value: Double, origin: MutationOrigin) =
-        wasmMod.uapmdCommandsSetPluginParameterValue(handle, instanceId, parameterIndex, value, origin.nativeValue)
+    override fun setPluginParameterValue(instanceId: Int, parameterIndex: Int, value: Double, origin: Int) =
+        wasmMod.uapmdCommandsSetPluginParameterValue(handle, instanceId, parameterIndex, value, origin)
 
     override fun setPluginPerNoteControllerValue(
         instanceId: Int, contextType: Int, note: Int, channel: Int, group: Int, extra: Int,
-        parameterIndex: Int, value: Double, origin: MutationOrigin
+        parameterIndex: Int, value: Double, origin: Int
     ) = wasmMod.uapmdCommandsSetPluginPerNoteControllerValue(
-        handle, instanceId, contextType, note, channel, group, extra, parameterIndex, value, origin.nativeValue
+        handle, instanceId, contextType, note, channel, group, extra, parameterIndex, value, origin
     )
 
-    override fun setPluginGroup(instanceId: Int, group: UByte, origin: MutationOrigin) =
-        wasmMod.uapmdCommandsSetPluginGroup(handle, instanceId, group.toInt(), origin.nativeValue)
+    override fun setPluginGroup(instanceId: Int, group: UByte, origin: Int) =
+        wasmMod.uapmdCommandsSetPluginGroup(handle, instanceId, group.toInt(), origin)
 
-    override fun setMasterTrackMarkers(markers: List<ClipMarkerData>, origin: MutationOrigin) =
+    override fun setMasterTrackMarkers(markers: List<ClipMarkerData>, origin: Int) =
         withWasmMarkers(markers) { ptr, count ->
-            wasmMod.uapmdCommandsSetMasterTrackMarkers(handle, ptr, count, origin.nativeValue)
+            wasmMod.uapmdCommandsSetMasterTrackMarkers(handle, ptr, count, origin)
         }
 
-    override fun addDeviceInputToTrack(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: MutationOrigin) =
+    override fun addDeviceInputToTrack(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: Int) =
         withWasmUInts(channelIndices) { ptr, count ->
-            wasmMod.uapmdCommandsAddDeviceInputToTrack(handle, trackIndex, sourceNodeId, ptr, count, origin.nativeValue)
+            wasmMod.uapmdCommandsAddDeviceInputToTrack(handle, trackIndex, sourceNodeId, ptr, count, origin)
         }
 
-    override fun setDeviceInputChannels(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: MutationOrigin) =
+    override fun setDeviceInputChannels(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: Int) =
         withWasmUInts(channelIndices) { ptr, count ->
-            wasmMod.uapmdCommandsSetDeviceInputChannels(handle, trackIndex, sourceNodeId, ptr, count, origin.nativeValue)
+            wasmMod.uapmdCommandsSetDeviceInputChannels(handle, trackIndex, sourceNodeId, ptr, count, origin)
         }
 
-    override fun removeDeviceInputFromTrack(trackIndex: Int, sourceNodeId: Int, origin: MutationOrigin) =
-        wasmMod.uapmdCommandsRemoveDeviceInputFromTrack(handle, trackIndex, sourceNodeId, origin.nativeValue)
+    override fun removeDeviceInputFromTrack(trackIndex: Int, sourceNodeId: Int, origin: Int) =
+        wasmMod.uapmdCommandsRemoveDeviceInputFromTrack(handle, trackIndex, sourceNodeId, origin)
 
-    override fun connectTrackGraph(trackIndex: Int, connection: GraphConnection, origin: MutationOrigin) =
+    override fun connectTrackGraph(trackIndex: Int, connection: GraphConnection, origin: Int) =
         withWasmGraphConnection(connection) { ptr ->
-            wasmMod.uapmdCommandsConnectTrackGraph(handle, trackIndex, ptr, origin.nativeValue)
+            wasmMod.uapmdCommandsConnectTrackGraph(handle, trackIndex, ptr, origin)
         }
 
-    override fun disconnectTrackGraphConnection(trackIndex: Int, connectionId: Long, origin: MutationOrigin) =
-        wasmCommandsDisconnectTrackGraphConnection(wasmMod, handle, trackIndex, connectionId.toString(), origin.nativeValue)
+    override fun disconnectTrackGraphConnection(trackIndex: Int, connectionId: Long, origin: Int) =
+        wasmCommandsDisconnectTrackGraphConnection(wasmMod, handle, trackIndex, connectionId.toString(), origin)
 
     override val lastGraphError: String
         get() = wasmMod.uapmdCommandsLastGraphError().let { if (it != 0) wasmMod.utf8ToString(it) else "" }
 
-    override fun replaceTrackGraphType(trackIndex: Int, graphTypeId: String, eventBufferSizeInBytes: Long, origin: MutationOrigin) =
+    override fun replaceTrackGraphType(trackIndex: Int, graphTypeId: String, eventBufferSizeInBytes: Long, origin: Int) =
         withCStringKt(graphTypeId) { ptr ->
             wasmMod.uapmdCommandsReplaceTrackGraphType(
-                handle, trackIndex, ptr, eventBufferSizeInBytes.toInt(), origin.nativeValue)
+                handle, trackIndex, ptr, eventBufferSizeInBytes.toInt(), origin)
         }
 
-    override fun setLatencyCompensationSettings(settings: LatencyCompensationSettings, origin: MutationOrigin) =
+    override fun setLatencyCompensationSettings(settings: LatencyCompensationSettings, origin: Int) =
         withWasmLatencySettings(settings) { ptr ->
-            wasmMod.uapmdCommandsSetLatencyCompensationSettings(handle, ptr, origin.nativeValue)
+            wasmMod.uapmdCommandsSetLatencyCompensationSettings(handle, ptr, origin)
         }
 }
 
@@ -550,9 +550,9 @@ private fun <T> withWasmGraphConnection(connection: GraphConnection, block: (Int
     val ptr = mod.malloc(WasmOff.GRAPH_CONNECTION_SIZE)
     return try {
         wasmSetI64(ptr + WasmOff.GRAPH_CONN_ID, connection.id)
-        wasmSetI32(ptr + WasmOff.GRAPH_CONN_BUS_TYPE, connection.busType.nativeValue)
+        wasmSetI32(ptr + WasmOff.GRAPH_CONN_BUS_TYPE, connection.busType)
         fun writeEndpoint(base: Int, e: GraphEndpoint) {
-            wasmSetI32(base + WasmOff.GRAPH_ENDPOINT_TYPE, e.type.nativeValue)
+            wasmSetI32(base + WasmOff.GRAPH_ENDPOINT_TYPE, e.type)
             wasmSetI32(base + WasmOff.GRAPH_ENDPOINT_NODE_ID, cstr(e.nodeId))
             wasmSetI32(base + WasmOff.GRAPH_ENDPOINT_INSTANCE_ID, e.instanceId)
             wasmSetI32(base + WasmOff.GRAPH_ENDPOINT_BUS_INDEX, e.busIndex.toInt())
@@ -586,8 +586,8 @@ private fun <T> withWasmLatencySettings(settings: LatencyCompensationSettings, b
     val ptr = mod.malloc(WasmOff.LATENCY_SETTINGS_SIZE)
     return try {
         wasmSetI32(ptr + WasmOff.LATENCY_IMPLEMENTATION_ID, cstr(settings.implementationId))
-        wasmSetI32(ptr + WasmOff.LATENCY_PLAYBACK_MODE, settings.playbackCompensationMode.nativeValue)
-        wasmSetI32(ptr + WasmOff.LATENCY_MONITORING_POLICY, settings.inputMonitoringPolicy.nativeValue)
+        wasmSetI32(ptr + WasmOff.LATENCY_PLAYBACK_MODE, settings.playbackCompensationMode)
+        wasmSetI32(ptr + WasmOff.LATENCY_MONITORING_POLICY, settings.inputMonitoringPolicy)
         wasmSetI32(ptr + WasmOff.LATENCY_MONITORED, ints(settings.monitoredTrackIndexes))
         wasmSetI32(ptr + WasmOff.LATENCY_MONITORED_COUNT, settings.monitoredTrackIndexes.size)
         wasmSetI32(ptr + WasmOff.LATENCY_ARMED, ints(settings.recordArmedTrackIndexes))
@@ -664,7 +664,7 @@ class WasmJsClipFragment internal constructor(
                 muted = wasmGetBool(p + WasmOff.CLIP_MUTED),
                 name = wasmGetStr(p + WasmOff.CLIP_NAME),
                 filepath = wasmGetStr(p + WasmOff.CLIP_FILEPATH),
-                clipType = ClipType.fromNative(wasmGetI32(p + WasmOff.CLIP_TYPE)),
+                clipType = wasmGetI32(p + WasmOff.CLIP_TYPE),
                 sourceOffsetSamples = wasmGetI64(p + WasmOff.CLIP_SOURCE_OFFSET)
             )
         }
@@ -780,16 +780,16 @@ internal class WasmJsTimelineHistory(private val handle: Int) {
         }
     }
 
-    fun removeClip(trackIndex: Int, clipId: Int, origin: MutationOrigin) =
-        wasmMod.uapmdTlRemoveClipWithOrigin(handle, trackIndex, clipId, origin.nativeValue)
+    fun removeClip(trackIndex: Int, clipId: Int, origin: Int) =
+        wasmMod.uapmdTlRemoveClipWithOrigin(handle, trackIndex, clipId, origin)
 
-    fun clearClipsFromTrack(trackIndex: Int, origin: MutationOrigin) =
-        wasmMod.uapmdTlClearClipsFromTrack(handle, trackIndex, origin.nativeValue)
+    fun clearClipsFromTrack(trackIndex: Int, origin: Int) =
+        wasmMod.uapmdTlClearClipsFromTrack(handle, trackIndex, origin)
 
     fun isClipEnabled(trackIndex: Int, clipId: Int) = wasmMod.uapmdTlClipEnabled(handle, trackIndex, clipId)
 
     fun replaceMidiClipContent(
-        trackIndex: Int, clipId: Int, umpEvents: UIntArray, tickTimestamps: LongArray, origin: MutationOrigin
+        trackIndex: Int, clipId: Int, umpEvents: UIntArray, tickTimestamps: LongArray, origin: Int
     ): Boolean = withWasmStruct(maxOf(1, umpEvents.size * 4)) { eventsPtr ->
         withWasmStruct(maxOf(1, tickTimestamps.size * 8)) { ticksPtr ->
             umpEvents.forEachIndexed { i, v -> wasmSetI32(eventsPtr + i * 4, v.toInt()) }
@@ -801,7 +801,7 @@ internal class WasmJsTimelineHistory(private val handle: Int) {
                 handle, trackIndex, clipId,
                 if (umpEvents.isEmpty()) 0 else eventsPtr, umpEvents.size,
                 if (tickTimestamps.isEmpty()) 0 else ticksPtr, tickTimestamps.size,
-                origin.nativeValue
+                origin
             )
         }
     }
@@ -809,14 +809,14 @@ internal class WasmJsTimelineHistory(private val handle: Int) {
     fun replaceAudioClipContent(
         trackIndex: Int, clipId: Int, filepath: String,
         markers: List<ClipMarkerData>, warps: List<AudioWarpPointData>,
-        masterMarkers: List<ClipMarkerData>, origin: MutationOrigin
+        masterMarkers: List<ClipMarkerData>, origin: Int
     ): Boolean = withCStringKt(filepath) { fp ->
         withWasmMarkers(markers) { mPtr, mCount ->
             withWasmWarps(warps) { wPtr, wCount ->
                 withWasmMarkers(masterMarkers) { mmPtr, mmCount ->
                     wasmMod.uapmdTlReplaceAudioClipContent(
                         handle, trackIndex, clipId, fp,
-                        mPtr, mCount, wPtr, wCount, mmPtr, mmCount, origin.nativeValue
+                        mPtr, mCount, wPtr, wCount, mmPtr, mmCount, origin
                     )
                 }
             }
@@ -827,10 +827,10 @@ internal class WasmJsTimelineHistory(private val handle: Int) {
         wasmMod.uapmdTlCaptureClipFragment(handle, trackIndex, clipId)
             .takeIf { it != 0 }?.let { WasmJsClipFragment(it, owned = true) }
 
-    fun attachClipFragment(trackIndex: Int, fragment: ClipFragment, idPolicy: ObjectIdPolicy): ClipAddResult =
+    fun attachClipFragment(trackIndex: Int, fragment: ClipFragment, idPolicy: Int): ClipAddResult =
         withWasmStruct(WasmOff.CLIP_ADD_SIZE) { out ->
             wasmMod.uapmdTlAttachClipFragment(
-                out, handle, trackIndex, (fragment as WasmJsClipFragment).handle, idPolicy.nativeValue
+                out, handle, trackIndex, (fragment as WasmJsClipFragment).handle, idPolicy
             )
             ClipAddResult(
                 clipId = wasmGetI32(out + WasmOff.CLIP_ADD_CLIP_ID),
@@ -858,7 +858,7 @@ internal class WasmJsTimelineHistory(private val handle: Int) {
 
     fun attachTrackFragment(fragment: TrackFragment, options: TrackAttachOptions, callback: (Int, String?) -> Unit) {
         withWasmStruct(WasmOff.ATTACH_SIZE) { p ->
-            wasmSetI32(p + WasmOff.ATTACH_ID_POLICY, options.idPolicy.nativeValue)
+            wasmSetI32(p + WasmOff.ATTACH_ID_POLICY, options.idPolicy)
             wasmSetI32(p + WasmOff.ATTACH_INSERTION_INDEX, options.insertionIndex)
             wasmSetI8(p + WasmOff.ATTACH_INCLUDE_PLUGINS, if (options.includePlugins) 1 else 0)
             wasmSetI8(p + WasmOff.ATTACH_INCLUDE_PLUGIN_STATE, if (options.includePluginState) 1 else 0)
@@ -869,33 +869,33 @@ internal class WasmJsTimelineHistory(private val handle: Int) {
         }
     }
 
-    fun addEmptyTrack(origin: MutationOrigin, callback: (Int, String?) -> Unit) =
-        wasmMod.uapmdTlAddEmptyTrackUndoable(handle, origin.nativeValue, 0, trackMutationPtr(callback))
+    fun addEmptyTrack(origin: Int, callback: (Int, String?) -> Unit) =
+        wasmMod.uapmdTlAddEmptyTrackUndoable(handle, origin, 0, trackMutationPtr(callback))
 
-    fun removeTrack(trackIndex: Int, origin: MutationOrigin, callback: (Int, String?) -> Unit) =
-        wasmMod.uapmdTlRemoveTrackUndoable(handle, trackIndex, origin.nativeValue, 0, trackMutationPtr(callback))
+    fun removeTrack(trackIndex: Int, origin: Int, callback: (Int, String?) -> Unit) =
+        wasmMod.uapmdTlRemoveTrackUndoable(handle, trackIndex, origin, 0, trackMutationPtr(callback))
 
-    fun recordTrackAddition(trackIndex: Int, origin: MutationOrigin, callback: (Int, String?) -> Unit) =
-        wasmMod.uapmdTlRecordTrackAddition(handle, trackIndex, origin.nativeValue, 0, trackMutationPtr(callback))
+    fun recordTrackAddition(trackIndex: Int, origin: Int, callback: (Int, String?) -> Unit) =
+        wasmMod.uapmdTlRecordTrackAddition(handle, trackIndex, origin, 0, trackMutationPtr(callback))
 
-    fun setPluginState(instanceId: Int, state: ByteArray, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) {
+    fun setPluginState(instanceId: Int, state: ByteArray, origin: Int, completion: ((UndoResult) -> Unit)?) {
         withWasmStruct(maxOf(1, state.size)) { p ->
             state.forEachIndexed { i, b -> wasmSetI8(p + i, b.toInt()) }
             wasmMod.uapmdTlSetPluginState(
-                handle, instanceId, if (state.isEmpty()) 0 else p, state.size, origin.nativeValue,
+                handle, instanceId, if (state.isEmpty()) 0 else p, state.size, origin,
                 0, undoCompletionPtr(completion)
             )
         }
     }
 
-    fun loadPluginPreset(instanceId: Int, presetIndex: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
-        wasmMod.uapmdTlLoadPluginPreset(handle, instanceId, presetIndex, origin.nativeValue, 0, undoCompletionPtr(completion))
+    fun loadPluginPreset(instanceId: Int, presetIndex: Int, origin: Int, completion: ((UndoResult) -> Unit)?) =
+        wasmMod.uapmdTlLoadPluginPreset(handle, instanceId, presetIndex, origin, 0, undoCompletionPtr(completion))
 
-    fun recordPluginInstanceAddition(instanceId: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
-        wasmMod.uapmdTlRecordPluginInstanceAddition(handle, instanceId, origin.nativeValue, 0, undoCompletionPtr(completion))
+    fun recordPluginInstanceAddition(instanceId: Int, origin: Int, completion: ((UndoResult) -> Unit)?) =
+        wasmMod.uapmdTlRecordPluginInstanceAddition(handle, instanceId, origin, 0, undoCompletionPtr(completion))
 
-    fun removePluginInstance(instanceId: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
-        wasmMod.uapmdTlRemovePluginInstanceUndoable(handle, instanceId, origin.nativeValue, 0, undoCompletionPtr(completion))
+    fun removePluginInstance(instanceId: Int, origin: Int, completion: ((UndoResult) -> Unit)?) =
+        wasmMod.uapmdTlRemovePluginInstanceUndoable(handle, instanceId, origin, 0, undoCompletionPtr(completion))
 
     val hasPendingPluginMutations: Boolean get() = wasmMod.uapmdTlHasPendingPluginMutations(handle)
 }
@@ -918,7 +918,7 @@ internal class WasmJsEngineHistory(private val handle: Int) {
                     ClipMarkerData(
                         markerId = wasmGetStr(out + WasmOff.MARKER_ID),
                         clipPositionOffset = wasmGetF64(out + WasmOff.MARKER_OFFSET),
-                        referenceType = WarpReferenceType.fromNative(wasmGetI32(out + WasmOff.MARKER_REF_TYPE)),
+                        referenceType = wasmGetI32(out + WasmOff.MARKER_REF_TYPE),
                         referenceClipId = wasmGetStr(out + WasmOff.MARKER_REF_CLIP_ID),
                         referenceMarkerId = wasmGetStr(out + WasmOff.MARKER_REF_MARKER_ID),
                         name = wasmGetStr(out + WasmOff.MARKER_NAME)

@@ -1,181 +1,71 @@
-# Missing `uapmd-binding` API — independent of the Compose UI refresh
+# Missing `uapmd-binding` API
 
-Binding work the `uapmd-cmp` effort exposes as *still missing*. **It is not UI work.** It belongs
-on `main` on its own schedule; `uapmd-cmp` merely consumes it. Nothing here is invented — every
-item is an existing declaration in uapmd or in `c-api/`. What is already written lives in the
-code and in git, not here.
+Public uapmd API that `uapmd-binding` does not bind yet, checked against uapmd `41fbeae1`.
+Remove an item once it is bound. Bound work lives in code and git, not here.
 
-Ground rule this document exists to serve: `uapmd-binding` may contain **only** bindings of the
-uapmd API. Anything else belongs in the app.
+`uapmd-binding` may contain **only** bindings of the uapmd API. Anything else belongs in the app.
 
 ---
 
-## 1 · Still unbound in `uapmd-c-app.h`
+## 1 · No C wrapper
 
-Ordered by when `uapmd-cmp` needs them. Several pass or return structs **by value**, which is
-where the Emscripten ABI rules (sret first-argument, byval-as-pointer, i64-as-BigInt) bite.
-Both by-value directions are now proven in practice:
-- **struct in a callback** — `uapmd_plugin_instance_result_t` arrives as a pointer on wasm/js
-  (int32 id @0, `char*` @4, `char*` @8), as `Structure.ByValue` on JNA, `CValue<>` on cinterop.
-- **struct returned (sret)** — `uapmd_app_project_result_t` (bool @0, `char*` @4, size 8) takes
-  the result pointer as the **first** argument on wasm/js. Verified on the JVM by round-tripping
-  a real `.uapmd` file through `save_project_sync` then `load_project`.
-- **struct containing an array of structs** — `uapmd_ump_events_result_t`
-  (bool @0, `char*` @4, uint32 @8, ptr @12; elements are uint64 @0, uint32 @8, ptr @12) decoded
-  on a real 8136-event clip. On JNA note that `Structure.useMemory` is protected: walk the array
-  with a `Structure(Pointer)` constructor and `share(i * size())` instead.
-
-**Verify layouts, do not guess them.** The wasm/js offsets used here were checked against the
-compiler rather than reasoned about:
-
-```
-emcc -Ic-api/include -Xclang -fdump-record-layouts-complete -fsyntax-only <file.c>
-```
-
-Confirmed: `uapmd_graph_connection_t` id@0, bus_type@8, source@12, target@24, **sizeof 40**;
-`uapmd_graph_connections_result_t` and `uapmd_ump_events_result_t` both bool@0, char*@4,
-uint32@8, ptr@12, sizeof 16; `uapmd_ump_event_t` tick@0, word_count@8, words@12, sizeof 16;
-`uapmd_op_result_t` and `uapmd_app_project_result_t` bool@0, char*@4, sizeof 8;
-`uapmd_clip_marker_t` id@0, offset@8, refType@16, refClip@20, refMarker@24, name@28, sizeof 32;
-`uapmd_audio_warp_point_t` offset@0, speed@8, refType@16, refClip@20, refMarker@24, sizeof 32;
-`uapmd_clip_audio_events_result_t` ok@0, err@4, mCount@8, markers@12, wCount@16, warps@20, sizeof 24.
-
-| Priority | Functions | Struct-by-value? |
-|---|---|---|
-| Plugin UI | `show_plugin_ui` (the parent-handle/resize-handler form) | no |
-| Plugin state | `save_plugin_state`, `load_plugin_state` | **yes** — `uapmd_plugin_state_result_t` |
-| Project I/O | `document_provider` `write`, `persist_handle`, `restore_handle` on `AppModel.documentProvider` — picking, `resolveToPath`, `readDocument`, the folder calls, and AppModel's `saveProjectToDocument`, `loadProjectFromDocument`, `loadProjectFromResolvedPath` and the `DocumentHandle` plug-in state overloads are bound; uapmd-cmp opens and saves every document through them | **yes** — `uapmd_document_handle_t` in, `uapmd_document_io_result_t` in callbacks |
-| Clips | `add_clip_to_track`, `add_midi_clip_to_track`, `add_midi_clip_from_data` | **yes** — `uapmd_clip_add_result_t`. Note `TimelineFacade.addMidiClipFromFile()` / `addAudioClip()` were already bound and cover the common cases |
-| Track graph | `request_show_track_graph` (the request/serve indirection; not needed — the app opens its own window) | no |
-| Master markers | `master_marker_count`, `get_master_marker`, `set_master_markers` | **yes**. Not needed: `SequencerEngine.masterTrackMarkers` and `ProjectCommands.setMasterTrackMarkers()` already cover both directions |
-| Misc | `add_device_input_to_track` | no |
-
----
-
-## 2 · Missing from the C API itself (not just from Kotlin)
-
-These exist in uapmd's C++ headers but have no `c-api/` wrapper at all, so they need C work
-first. All predate 0.5.6 — they were simply never needed by a KMP app before.
-
-| Item | Home in uapmd | Needed for |
-|---|---|---|
-| `PreparedSequencerTrack` family — `prepareTrack`, `addPluginToPreparedTrack`, `publishPreparedTrack` | `uapmd-engine/…/SequencerEngine.hpp` | 0.5.6 delta not covered by `13dac10` |
-| `PluginInstanceLifecycleListener` add/remove | same | 0.5.6 delta not covered by `13dac10` |
-| `restoreNodeId` parameter on `addPluginToTrack()` | same | 0.5.6 delta not covered by `13dac10` |
-| `FrozenTrackManager::errorMessageForTrack` | `uapmd-engine/…/FrozenTrackManager.hpp` | showing why a freeze failed; the runtime state alone says only that it did |
-
-Bound since (2026-10-06): `AudioGraphNode::parameterUpdateEvent()` / `parameterMetadataRefreshEvent()`
-as `uapmd_node_{add,remove}_parameter_{update,metadata_refresh}_listener` → `PluginNode.add/remove…Listener`
-on all platforms. uapmd-cmp's Details window uses both: the metadata one to follow plug-ins that reshape
-their parameter list (AAP `notify_parameters_changed`, e.g. BYOD presets, ysfx script loads), the update
-one for values the plug-in changes itself. The update listener is the primitive `ParameterUpdateListener`
-fun interface because AAP notifies it from the audio thread (`AudioPluginNodeImpl` forwards
-`parameterChangeEvent()` from `processAudio()`), where a boxing `(Int, Double) -> Unit` would allocate.
-
-Deliberately **not** wanted, for the record: `setEngineActive` / `setOutputMuted` /
-`resetProcessingState` / `outputAnalyser`. They are internals of a sequence
-`uapmd_app_set_audio_engine_enabled` already performs correctly; exposing them would only invite
-a worse reimplementation in Kotlin.
-
----
-
-## 3 · Deferred from the `f5d490d5` bump
-
-Bound in this bump: audio workers (count, configure, stop-on-deadline, fault, reset,
-wait), the two dropped-event counters, `kNoDeviceIndex`, the Virtual MIDI Devices addin
-and its `AppModel` members, the project-command and panel registries, `/uapmd/app/model/v1`,
-`uapmd-augene2` (project service and the `Integration` model from
-upstream `uapmd-augene2.hpp`), and the pre-existing `midiApiSupportsDynamicUmpEndpoints()`.
-
-Not bound, deliberately or for now:
-
-| Item | Home in uapmd | Why |
-|---|---|---|
-| `AudioWorkers::diagnostic()` | `uapmd-engine/…/AudioWorkers.hpp` | a struct with 33- and 128-element snapshot arrays; the MCP `get_audio_worker_diagnostics` tool already exposes it through `McpServer` |
-| `AudioWorkers::setThreadSetup()` | same | takes a `std::function` returning a C++ token; device-side plumbing |
-| `AudioPerformanceCounter` | `…/AudioPerformanceCounter.hpp` | no consumer yet; a lock-free queue drained with `tryDequeue()` |
-| `TimelineFacade::replaceMidiClipData(ClipInfo)` | `…/TimelineFacade.hpp` | needs a `ClipInfo` marshalled *into* C++; only Augene2 uses it, internally |
-| `MidiClipReader` in Kotlin | `uapmd-data` | C has `read_any_format` and now `read_smf2_clip` plus `ClipInfo.name`; Kotlin has never bound the reader |
-| `PanelRegistry::render()` | `uapmd-addin-core` | draws ImGui; an addin that wants other toolkits exposes a model, as Augene2 now does |
-| `SequencerTrack` plugin-output events and processing groups, `supportsParallelTrackProcessing()`, `AudioThreadScope` | `uapmd-engine`, `uapmd-graph`, `remidy` | internals of the parallel track scheduler |
-
----
-
-## 4 · The `bba2bd85` bump (public API moved under the bindings)
-
-Everything below is bound in C and in all five Kotlin platforms (JVM, native, Android, JS, WasmJs)
-unless a row says otherwise.
-
-**Changed upstream, followed here**
-
-| Upstream | Bindings |
+| Item | Home in uapmd |
 |---|---|
-| `AudioPluginGraph::setEventOutputCallback()` removed; `AudioPluginNode::setEventOutputObserver()` (per node, a span of UMP words) | `uapmd_graph_set_event_output_callback` is gone; `uapmd_node_set_event_output_observer` / `PluginNode.setEventOutputObserver`. The engine installs its own observer on every node it hosts, so on an engine-managed node this replaces the engine's capture — documented on both |
-| `AudioPluginGraph::refreshTimingInfo()` replaced by `AudioGraph::notifyLatencyChanged()` / `notifyTailLengthChanged()` | `uapmd_graph_notify_latency_changed` / `…_tail_length_changed`, `PluginGraph.notifyLatencyChanged()` / `notifyTailLengthChanged()` |
-| `UapmdUmpInputMapper::loadPreset()` → `requestPresetLoad()` (queued to the host's sink, applied on the control thread) | `uapmd_ump_in_request_preset_load`, `UmpInputMapper.requestPresetLoad()` |
-| `ProjectAddressBook` moved to `uapmd-data` and lost its runtime lookups (`sequencerTrack`, `pluginInstanceId`, `pluginAddress`) | those three functions, `uapmd_plugin_address_t` and `PluginAddress` are removed; track and clip addressing is unchanged |
-
-**New upstream, now bound**
-
-| Upstream | Bindings |
-|---|---|
-| `ProjectSelectionService` (`TimelineFacade::document().selections()`): contexts, replace/clear, active context, listeners, `projectSelection()` | `uapmd-c-selection.h`; `TimelineFacade.selections` (`ProjectSelectionService`, `ProjectSelection`, the three region kinds, `ProjectSelectionProjection`). Selections cross as snapshot handles with scalar accessors so no variant is marshalled; `SelectionIntegrationTest` (`./gradlew :uapmd-cmp:jvmIntegrationTest --tests '*SelectionIntegrationTest'`) checks it against the real library |
-| `PianoRollSession` publishes note selection in its own context (`selection_context`, `reference_id`, `selectObject`, `isObjectSelected`, `syncSelection`) | `uapmd_piano_roll_session_selection_context` / `clip_reference_id` / `note_reference_id` / `is_object_selected` / `select_object` / `sync_selection`; the same on Kotlin's `PianoRollSession` |
-| `SequencerEngine::notifyPluginEditorVisibilityChanged()` (an ARA editor view receives the selection during setup) | `uapmd_engine_notify_plugin_editor_visibility_changed`, `SequencerEngine.notifyPluginEditorVisibilityChanged()`. `UapmdHost.showPluginUi` / `hidePluginUi` / `destroyPluginUi` call it, because uapmd-cmp builds editor presentations itself instead of going through `AppModel::showPluginUI` (which notifies) |
-
-**Not bound**
-
-| Item | Why |
-|---|---|
-| `MidiClipDocument`, `ProjectDocument::midiContent()`, `TimelineFacade::replaceMidiClipData(…, content)` | the piano roll session (above) is the model hosts use; the document is the storage behind it, and the extra parameter needs a `MidiClipContentSnapshot` marshalled in |
-| `PianoRollSession::isAutomationInSelectedRegion()` and automation `reference_id`s | automation events are not exposed per event by the piano roll binding at all yet |
-| `ProjectDocumentView` additions (`masterTrackSnapshot`, `getObject`, `clipContentTickToProjectSeconds`), `ProjectDocumentEventDispatcher::setDeliveryHooks` | the document view and event source have never been bound; `AppModel` still serves `buildMasterTrackSnapshot()` |
-| `ProjectSaveOptions::copy_media_files` / `preserve_empty_tracks` | `saveProject()` on the facade is not bound; `AppModel` save entry points are unchanged |
-| `AudioThreadIdleWork` / `AudioThreadIdleRunner` | audio-thread plumbing for device implementations |
-| `PluginInstanceLifecycleListener::pluginEditorVisibilityChanged()`, `AraSession::setPluginEditorVisible()` | listener interfaces for in-process addins; ARA itself is not bound |
-
-**Wrapper-side addition (not an upstream change)**
-
-| Item | Bindings |
-|---|---|
-| `TimelineFacade::loadProject()` is callback-based; the blocking `uapmd_tl_load_project` waits on a future | `uapmd_tl_load_project_async` / `TimelineFacade.loadProjectAsync()` (overridden on JS and WasmJs; elsewhere it wraps the blocking call). `UapmdHost` loads through it: in a browser a WebCLAP plug-in is fetched and compiled by JavaScript, so a main thread blocked in the synchronous call never lets it finish and the tab freezes right after "instantiating WebCLAP Piano" |
+| `SequencerEngine::prepareTrack`, `addPluginToPreparedTrack`, `publishPreparedTrack` (`PreparedSequencerTrack`) | `uapmd-engine/…/SequencerEngine.hpp` |
+| `addPluginToTrack()` `restoreNodeId` parameter | same |
+| `SequencerEngine::setOutputMuted`, `resetProcessingState` | same |
+| `PluginInstanceLifecycleListener`, including `pluginEditorVisibilityChanged()` | `uapmd-engine/…/PluginInstanceLifecycleListener.hpp` |
+| `LatencyCompensationManager` (record arm, monitoring, compensation mode, input monitoring, output alignment and realtime tail policies, project settings, `resetTrackOutputAlignment`) | `uapmd-engine/…/LatencyCompensationManager.hpp` |
+| `AudioWorkers::diagnostic()`, `setThreadSetup()` | `uapmd-engine/…/AudioWorkers.hpp` |
+| `AudioPerformanceCounter` | `uapmd-engine/…/AudioPerformanceCounter.hpp` |
+| `TrackAudioProcessorExtension::supportsParallelTrackProcessing()`, `SequencerTrack` plug-in output events and processing groups | `uapmd-engine/…/TrackAudioProcessorExtension.hpp`, `SequencerTrack.hpp` |
+| `TimelineFacade::replaceMidiClipData` (both overloads) | `uapmd-engine/…/TimelineFacade.hpp` |
+| `ProjectDocument::midiContent()`, `MidiClipDocument` | `uapmd-data/…/ProjectDocument.hpp`, `uapmd-app-model/…/PianoRollTypes.hpp` |
+| `PianoRollSession::isAutomationInSelectedRegion()`, automation `reference_id`s | `uapmd-app-model/…/PianoRollTypes.hpp` |
+| `ProjectDocumentView::masterTrackSnapshot`, `getObject`, `clipContentTickToProjectSeconds` | `uapmd-data/…/ProjectDocumentView.hpp` |
+| `ProjectDocumentEventDispatcher::setDeliveryHooks` | `uapmd-data/…/ProjectDocumentEvents.hpp` |
+| `AudioThreadIdleWork`, `AudioThreadIdleRunner` | `uapmd-plugin-hosting/…/AudioThreadIdleWork.hpp` |
+| `AudioPluginScanning::scanRequiresInstantiation` | `uapmd-plugin-hosting/…/AudioPluginScanning.hpp` |
+| `AudioThreadScope` | `remidy/…/common.hpp` |
+| `PanelRegistry::render()` | `uapmd-addin-core/uapmd-addin-core.hpp` |
+| `uapmd-ara`: `AraSession` (`bindProjectDocument`, `resyncFromProjectDocument`, `loadAraState`, `attachPlugin`, `setPluginEditorVisible`, …) | `uapmd-ara/uapmd-ara.hpp` |
 
 ---
 
-## 5 · The `41fbeae1` bump (from `49a2abc5`)
+## 2 · In the C API, bound on no Kotlin platform
 
-Bound: `GraphOutputProcessingExtension::outputProcessing()` (`uapmd_graph_output_processing`,
-`PluginGraph.outputProcessing()`, null without the extension; wasm32 `uapmd_graph_output_processing_t`
-count@0, ids@4, passthrough@8, sizeof 12). uapmd-cmp's graph editor draws the output chain with it.
-
-Bound: `SequencerEngine::kProcessAudioRetry` (`UAPMD_PROCESS_AUDIO_RETRY`, checked by a
-`static_assert`; `SequencerEngine.PROCESS_AUDIO_RETRY`). Constants are bound whether or not the
-functions that use them are, as `UAPMD_AUDIO_BLOCK_CAPACITY_IN_FRAMES` already is.
+| Header | Functions |
+|---|---|
+| `uapmd-c-api.h` | `uapmd_instance_has_ui_support`, `_create_ui`, `_destroy_ui`, `_show_ui`, `_hide_ui`, `_is_ui_visible`, `_set_ui_size`, `_get_ui_size`, `_can_ui_resize` |
+| `uapmd-c-app.h` | `uapmd_app_show_plugin_ui` |
+| `uapmd-c-addin.h` | `uapmd_addin_manager_register_extension_point`, `uapmd_addin_state_name` |
+| `uapmd-c-engine.h` | `uapmd_engine_destroy`, `uapmd_tl_add_midi_clip_from_data`, `uapmd_tempo_map_bar_length_beats` |
+| `uapmd-c-undo.h` | `uapmd_tl_history`, `uapmd_clip_fragment_ump_event_count` |
+| `uapmd-c-file.h` | `uapmd_document_provider_create`, `_destroy`, `_supports_create_file_internal`, `_write`, `_persist_handle`, `_restore_handle`, `uapmd_document_pick_result_free` |
+| `uapmd-c-gui.h` | `uapmd_container_window_create`, `_destroy`, `_show`, `_resize`, `_set_resize_callback`, `_set_resizable`, `_get_bounds`, `_get_handle`; `uapmd_gl_context_guard_create`, `_destroy` |
+| `uapmd-c-data.h`: positions | `uapmd_position_from_samples`, `_from_beats`, `_from_seconds`, `_to_seconds` |
+| `uapmd-c-data.h`: clip manager | `uapmd_cm_add_clip`, `_remove_clip`, `_get_clip`, `_clear_all`, `_move_clip`, `_resize_clip`, `_set_clip_gain`, `_set_clip_muted`, `_set_clip_name`, `_set_clip_filepath`, `_set_clip_anchor`, `_set_clip_markers`, `_set_audio_warps` |
+| `uapmd-c-data.h`: timeline track | `uapmd_tt_sample_rate`, `_reference_id`, `_has_device_input_source`, `_remove_clip` |
+| `uapmd-c-data.h`: source nodes | `uapmd_sn_instance_id`, `_node_type`, `_get_disabled`, `_set_disabled`; `uapmd_asn_seek`, `_current_position`, `_total_length`, `_is_playing`, `_set_playing`, `_process_audio`, `_channel_count`; `uapmd_afsn_sample_rate`, `_num_frames`, `_audio_warp_count`, `_get_audio_warp`; `uapmd_mcsn_seek`, `_current_position`, `_total_length`, `_is_playing`, `_set_playing`, `_tick_resolution`, `_clip_tempo`, `_ump_event_count`, `_ump_events`; `uapmd_disn_set_device_input_buffers` |
+| `uapmd-c-data.h`: SMF and clip readers | `uapmd_smf_convert_to_ump`, `_convert_track_to_ump`, `_convert_result_free`; `uapmd_midi_clip_read_any_format`, `_read_smf2_clip`, `_is_valid_smf2`, `_is_valid_smf` |
+| `uapmd-c-data.h`: project data | `uapmd_project_data_create`, `_destroy`, `_track_count`, `_get_track`, `_master_track`, `_remove_track`, `_write`, `_read`; `uapmd_project_graph_data_create`, `uapmd_project_graph_get_graph_type`, `_set_graph_type`, `_get_external_file`, `_set_external_file` |
 
 ---
 
-## 6 · Public constants and enum values
+## 3 · Bound on some Kotlin platforms only
 
-Every public constant and enum in uapmd's `include/` headers now has C and Kotlin values, whether
-or not the API that uses it is bound. `c-api/src/uapmd-c-values.cpp` checks each against uapmd
-with `static_assert`; the ARA ones only where `uapmd::ara` is built (`UAPMD_C_API_HAS_ARA`).
-
-Shape: C `typedef enum` (or `typedef uintN_t` plus `#define`s where C++ fixes the underlying type);
-Kotlin `object Name { const val MEMBER: Int = n }`. Never a Kotlin enum class, which rejects
-values it does not list, and never a value class.
-
-| Area | C | Kotlin |
-|---|---|---|
-| Constants | extension ids, `UAPMD_*_NODE_TYPE`, `UAPMD_SYSEX7_MAX_MESSAGE_SIZE`, panner types, `UAPMD_MASTER_MARKER_REFERENCE_ID` | `PluginExtensionIds`, `BuiltInNodeTypes`, `Sysex7Assembler`, `TrackOutputPanner.*_PANNER_TYPE`, `TimeReference.MASTER_MARKER_REFERENCE_ID` |
-| Engine | transport transition, processing stage, offline/realtime tail policies, render step state, output alignment | same names in `UapmdEngine.kt`; `AudioDeviceChange` |
-| Hosting, graph, remidy, ARA | scanning strategy, UI thread requirement (`uint32_t`), routing target, retention policy, status code, log level, content type, per-note controller context, five ARA enums | same names in `UapmdPlugin.kt` |
-| Data, app model | project object kind, clip move result, MIDI automation event type (`uint8_t`), track layout change type | plus `SourceNodeType`, `PluginScanRequest` |
-
-`FramebufferCursor` gains `SIZE_ALL`, `WAIT` and `NOT_ALLOWED`, and is now Int values:
-`FramebufferUiHost.setCursor(Int)` used to turn these three into `ARROW`.
-
-Not bound because they are `private` members, not API: `FrozenTrackManager::kExtensionId`,
-`kManifestPath`, `TempoMap::kDefaultBpm`, `Smf2ClipReaderWriter::kFileHeader`,
-`ProjectSelectionService::Notification::Kind`.
-
-The 32 Kotlin enum classes from before this still drop unlisted values in `fromNative`.
+| Functions | Missing on |
+|---|---|
+| `uapmd_instance_has_framebuffer_ui`, all eight `uapmd_instance_fbui_*` | native, JS, Android |
+| `uapmd_ump_in_set_parameter_value`, `_get_parameter_value`, `_set_per_note_controller_value`, `_request_preset_load`; `uapmd_ump_out_send_parameter_value`, `_send_per_note_controller_value`, `_send_preset_index_change` | JS, WasmJs |
+| `uapmd_engine_get_input_spectrum`, `_get_output_spectrum` (Kotlin returns zeros) | JS, WasmJs |
+| `uapmd_render_offline` (Kotlin throws) | JS, WasmJs |
+| `uapmd_prepare_project_load`, `uapmd_prepared_project_success`, `_path`, `_error`, `_destroy` | JS, WasmJs |
+| `uapmd_instance_get_aap_ui_host_details` | JS, WasmJs |
+| `uapmd_tl_set_timeline_changed_callback` | native, JS, WasmJs |
+| `uapmd_set_event_loop` | native, JS, WasmJs |
+| `uapmd_set_remote_scanner_executable` | native, JS, WasmJs, Android |
+| `uapmd_project_archive_is_archive`, `_extract`, `_extract_result_free` | JVM, native, JS, Android |
+| `uapmd_tl_load_project_async` (Kotlin wraps the blocking call) | JVM, native, Android |
+| `uapmd_recovery_audio_path_set_result` | Android |
+| `uapmd_app_import_midi_tracks_from_file`, `uapmd_tl_get_clip_midi_notes`, `uapmd_tt_clip_manager`, `uapmd_cm_clip_count`, `uapmd_cm_get_all_clips` | JS |

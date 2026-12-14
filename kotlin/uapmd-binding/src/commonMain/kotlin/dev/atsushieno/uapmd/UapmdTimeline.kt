@@ -156,9 +156,9 @@ interface TimelineFacade {
      */
     fun <T> documentTransaction(block: () -> T): T
 
-    fun removeClip(trackIndex: Int, clipId: Int, origin: MutationOrigin): Boolean
+    fun removeClip(trackIndex: Int, clipId: Int, origin: Int): Boolean
     /** Removes every clip on the track. True when at least one was removed. */
-    fun clearClipsFromTrack(trackIndex: Int, origin: MutationOrigin = MutationOrigin.User): Boolean
+    fun clearClipsFromTrack(trackIndex: Int, origin: Int = MutationOrigin.User): Boolean
     fun isClipEnabled(trackIndex: Int, clipId: Int): Boolean
 
     /** Replaces a MIDI clip's authored content, resizing the clip to match. */
@@ -167,7 +167,7 @@ interface TimelineFacade {
         clipId: Int,
         umpEvents: UIntArray,
         tickTimestamps: LongArray,
-        origin: MutationOrigin = MutationOrigin.User
+        origin: Int = MutationOrigin.User
     ): Boolean
 
     /**
@@ -182,7 +182,7 @@ interface TimelineFacade {
         markers: List<ClipMarkerData>,
         warps: List<AudioWarpPointData>,
         masterMarkers: List<ClipMarkerData>,
-        origin: MutationOrigin = MutationOrigin.User
+        origin: Int = MutationOrigin.User
     ): Boolean
 
     /**
@@ -191,7 +191,7 @@ interface TimelineFacade {
      * by the caller.
      */
     fun captureClipFragment(trackIndex: Int, clipId: Int): ClipFragment?
-    fun attachClipFragment(trackIndex: Int, fragment: ClipFragment, idPolicy: ObjectIdPolicy): ClipAddResult
+    fun attachClipFragment(trackIndex: Int, fragment: ClipFragment, idPolicy: Int): ClipAddResult
 
     /**
      * Paste: attaches with fresh identifiers AND records the result as one
@@ -212,17 +212,17 @@ interface TimelineFacade {
         callback: (trackIndex: Int, error: String?) -> Unit
     )
 
-    fun addEmptyTrack(origin: MutationOrigin = MutationOrigin.User, callback: (trackIndex: Int, error: String?) -> Unit)
-    fun removeTrack(trackIndex: Int, origin: MutationOrigin = MutationOrigin.User, callback: (trackIndex: Int, error: String?) -> Unit)
+    fun addEmptyTrack(origin: Int = MutationOrigin.User, callback: (trackIndex: Int, error: String?) -> Unit)
+    fun removeTrack(trackIndex: Int, origin: Int = MutationOrigin.User, callback: (trackIndex: Int, error: String?) -> Unit)
     /** Records an already-published, fully constructed track as one addition. */
-    fun recordTrackAddition(trackIndex: Int, origin: MutationOrigin = MutationOrigin.User, callback: (trackIndex: Int, error: String?) -> Unit)
+    fun recordTrackAddition(trackIndex: Int, origin: Int = MutationOrigin.User, callback: (trackIndex: Int, error: String?) -> Unit)
 
-    fun setPluginState(instanceId: Int, state: ByteArray, origin: MutationOrigin = MutationOrigin.User, completion: ((UndoResult) -> Unit)? = null)
-    fun loadPluginPreset(instanceId: Int, presetIndex: Int, origin: MutationOrigin = MutationOrigin.User, completion: ((UndoResult) -> Unit)? = null)
+    fun setPluginState(instanceId: Int, state: ByteArray, origin: Int = MutationOrigin.User, completion: ((UndoResult) -> Unit)? = null)
+    fun loadPluginPreset(instanceId: Int, presetIndex: Int, origin: Int = MutationOrigin.User, completion: ((UndoResult) -> Unit)? = null)
     /** Records a plug-in that has already been instantiated. */
-    fun recordPluginInstanceAddition(instanceId: Int, origin: MutationOrigin = MutationOrigin.User, completion: ((UndoResult) -> Unit)? = null)
+    fun recordPluginInstanceAddition(instanceId: Int, origin: Int = MutationOrigin.User, completion: ((UndoResult) -> Unit)? = null)
     /** Captures state, removes the instance, and records the removal as one step. */
-    fun removePluginInstance(instanceId: Int, origin: MutationOrigin = MutationOrigin.User, completion: ((UndoResult) -> Unit)? = null)
+    fun removePluginInstance(instanceId: Int, origin: Int = MutationOrigin.User, completion: ((UndoResult) -> Unit)? = null)
     val hasPendingPluginMutations: Boolean
 }
 
@@ -282,24 +282,28 @@ data class ProjectSaveOptions(
 )
 
 /** `uapmd::ProjectDocumentEventKind`. */
-enum class ProjectDocumentEventKind(val nativeValue: Int) {
-    ProjectLoaded(0), ProjectClosing(1), ProjectSaved(2),
-    MasterTrackChanged(3),
-    TrackAdded(4), TrackRemoved(5), TrackChanged(6),
-    ClipAdded(7), ClipRemoved(8), ClipChanged(9),
-    AudioSourceAdded(10), AudioSourceRemoved(11), AudioSourceChanged(12),
-    PluginGraphChanged(13);
-
-    companion object {
-        fun fromNative(v: Int): ProjectDocumentEventKind? = entries.firstOrNull { it.nativeValue == v }
-        internal const val TRANSACTION_BEGAN = 100
-        internal const val TRANSACTION_ENDED = 101
-    }
+object ProjectDocumentEventKind {
+    const val ProjectLoaded: Int = 0
+    const val ProjectClosing: Int = 1
+    const val ProjectSaved: Int = 2
+    const val MasterTrackChanged: Int = 3
+    const val TrackAdded: Int = 4
+    const val TrackRemoved: Int = 5
+    const val TrackChanged: Int = 6
+    const val ClipAdded: Int = 7
+    const val ClipRemoved: Int = 8
+    const val ClipChanged: Int = 9
+    const val AudioSourceAdded: Int = 10
+    const val AudioSourceRemoved: Int = 11
+    const val AudioSourceChanged: Int = 12
+    const val PluginGraphChanged: Int = 13
+    internal const val TRANSACTION_BEGAN = 100
+    internal const val TRANSACTION_ENDED = 101
 }
 
 /** `uapmd::ProjectDocumentEvent`, without its details map. */
 data class ProjectDocumentEvent(
-    val kind: ProjectDocumentEventKind,
+    val kind: Int,
     val type: String,
     val revision: ULong,
     val previousRevision: ULong,

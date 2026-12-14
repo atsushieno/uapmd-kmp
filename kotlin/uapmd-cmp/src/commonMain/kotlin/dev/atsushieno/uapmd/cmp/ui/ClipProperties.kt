@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.atsushieno.uapmd.ClipType
 import dev.atsushieno.uapmd.cmp.UapmdHost
 import dev.atsushieno.uapmd.cmp.pickForClip
 import kotlinx.coroutines.launch
@@ -53,7 +54,7 @@ fun ClipProperties(host: UapmdHost, trackIndex: Int, clipId: Int) {
 
     Column(Modifier.fillMaxWidth()) {
         Text(
-            "${clip.clipType} clip $clipId on track $trackIndex",
+            "${clipTypeLabel(clip.clipType)} clip $clipId on track $trackIndex",
             style = MaterialTheme.typography.bodySmall
         )
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
@@ -106,7 +107,7 @@ fun ClipProperties(host: UapmdHost, trackIndex: Int, clipId: Int) {
             Text("Enabled", style = MaterialTheme.typography.bodySmall)
         }
 
-        if (clip.filepath.isNotEmpty() || clip.clipType.name == "Audio") {
+        if (clip.filepath.isNotEmpty() || clip.clipType == ClipType.Audio) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     clip.filepath.ifEmpty { "(no source file)" },

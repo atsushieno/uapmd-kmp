@@ -24,9 +24,9 @@ class JsPluginInstance internal constructor(
     override fun startProcessing(): Int = jsMod._uapmd_instance_start_processing(handle) as Int
     override fun stopProcessing(): Int  = jsMod._uapmd_instance_stop_processing(handle) as Int
 
-    override var audioProcessingMode: AudioProcessingMode
-        get() = AudioProcessingMode.fromNative(jsMod._uapmd_instance_get_audio_processing_mode(handle) as Int)
-        set(value) { jsMod._uapmd_instance_set_audio_processing_mode(handle, value.nativeValue) }
+    override var audioProcessingMode: Int
+        get() = (jsMod._uapmd_instance_get_audio_processing_mode(handle) as Int)
+        set(value) { jsMod._uapmd_instance_set_audio_processing_mode(handle, value) }
 
     override val latencyInSamples: UInt
         get() = (jsMod._uapmd_instance_latency_in_samples(handle) as Int).toUInt()
@@ -107,17 +107,17 @@ class JsPluginInstance internal constructor(
         } finally { jsMod._free(ptr) }
     }
 
-    override fun requestState(ctx: StateContextType, includeUiState: Boolean, callback: (ByteArray?, String?) -> Unit) {
+    override fun requestState(ctx: Int, includeUiState: Boolean, callback: (ByteArray?, String?) -> Unit) {
         val fnPtr = makeJsStateCallback(callback)
-        jsMod._uapmd_instance_request_state(handle, ctx.nativeValue, includeUiState, fnPtr, 0)
+        jsMod._uapmd_instance_request_state(handle, ctx, includeUiState, fnPtr, 0)
     }
 
-    override fun loadState(data: ByteArray, ctx: StateContextType, includeUiState: Boolean, callback: (String?) -> Unit) {
+    override fun loadState(data: ByteArray, ctx: Int, includeUiState: Boolean, callback: (String?) -> Unit) {
         val ptr = jsMod._malloc(data.size) as Int
         try {
             data.forEachIndexed { i, b -> jsSetI8(ptr + i, b.toInt()) }
             val fnPtr = makeJsErrorCallback(callback)
-            jsMod._uapmd_instance_load_state(handle, ptr, data.size, ctx.nativeValue, includeUiState, fnPtr, 0)
+            jsMod._uapmd_instance_load_state(handle, ptr, data.size, ctx, includeUiState, fnPtr, 0)
         } finally { jsMod._free(ptr) }
     }
 
@@ -134,11 +134,7 @@ class JsPluginInstance internal constructor(
             return null
 
         val presentationHandle = withWasmMem(16) { reqPtr ->
-            jsSetI32(reqPtr + 4, when (request.role) {
-                PluginUiPresentationRole.COMPACT -> 0
-                PluginUiPresentationRole.FULL -> 1
-                PluginUiPresentationRole.AUXILIARY -> 2
-            })
+            jsSetI32(reqPtr + 4, request.role)
             when (val host = request.host) {
                 PluginUiHost.FloatingWindow -> {
                     jsSetI32(reqPtr, 0)
@@ -182,7 +178,7 @@ class JsPluginInstance internal constructor(
     ) : PluginUiPresentation {
 
         override val host: PluginUiHost get() = request.host
-        override val role: PluginUiPresentationRole get() = request.role
+        override val role: Int get() = request.role
         override val mode: PluginUiPresentationMode get() = request.mode
         override val isVisible: Boolean get() = jsMod._uapmd_ui_presentation_is_visible(presentationHandle) as Boolean
         override val canResize: Boolean get() = jsMod._uapmd_ui_presentation_can_resize(presentationHandle) as Boolean

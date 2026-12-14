@@ -82,15 +82,10 @@ internal class ResolverBox(val resolve: (String) -> String?) {
 class NativeMcpServer internal constructor(internal val handle: uapmd_mcp_server_t) : McpServer {
     override fun start() = uapmd_mcp_server_start(handle)
     override fun stop() = uapmd_mcp_server_stop(handle)
-    override val mode: McpMode
-        get() = if (uapmd_mcp_server_mode(handle).toInt() == 0) McpMode.Server else McpMode.Client
-    override val connectionState: McpState
-        get() = when (uapmd_mcp_server_connection_state(handle).toInt()) {
-            1 -> McpState.Connecting
-            2 -> McpState.Connected
-            3 -> McpState.Error
-            else -> McpState.Idle
-        }
+    override val mode: Int
+        get() = uapmd_mcp_server_mode(handle).toInt()
+    override val connectionState: Int
+        get() = uapmd_mcp_server_connection_state(handle).toInt()
     override val port: Int get() = uapmd_mcp_server_port(handle)
     override val statusMessage: String get() = uapmd_mcp_server_status_message(handle)?.toKString() ?: ""
     override fun processMainThreadQueue() = uapmd_mcp_server_process_main_thread_queue(handle)

@@ -1,7 +1,7 @@
 package dev.atsushieno.uapmd.cmp
 
 import dev.atsushieno.uapmd.AppModel
-import dev.atsushieno.uapmd.ScanMode
+import dev.atsushieno.uapmd.PluginScanRequest
 import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 
@@ -43,7 +43,7 @@ private fun measurePollCost(model: AppModel, check: (String, Boolean) -> Unit) {
 
     model.performPluginScanning(
         forceRescan = true,
-        mode = if (platformSupportsRemoteScanner) ScanMode.Remote else ScanMode.InProcess,
+        request = if (platformSupportsRemoteScanner) PluginScanRequest.REMOTE_PROCESS else PluginScanRequest.IN_PROCESS,
         remoteTimeoutSeconds = 20.0
     )
     var waited = 0

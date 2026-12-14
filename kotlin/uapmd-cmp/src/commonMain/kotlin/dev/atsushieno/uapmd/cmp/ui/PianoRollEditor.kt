@@ -256,7 +256,7 @@ fun PianoRollEditor(
         revision++
     }
 
-    fun act(action: PianoRollAction, pasteSeconds: Double = 0.0, what: String) {
+    fun act(action: Int, pasteSeconds: Double = 0.0, what: String) {
         val s = session ?: return
         s.performAction(action, pasteSeconds)
         commit(what)

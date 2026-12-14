@@ -137,8 +137,8 @@ class AndroidPluginInstancing internal constructor(
     private val handle: Long
 ) : PluginInstancing {
 
-    override val state: InstancingState get() =
-        InstancingState.fromNative(JniBridge.uapmdInstancingState(handle))
+    override val state: Int get() =
+        JniBridge.uapmdInstancingState(handle)
 
     override fun makeAlive(callback: (String?) -> Unit) {
         val cb = object : Any() {

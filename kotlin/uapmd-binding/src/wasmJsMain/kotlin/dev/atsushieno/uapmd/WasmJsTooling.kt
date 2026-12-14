@@ -203,8 +203,8 @@ class WasmJsPluginInstancing internal constructor(
     private val handle: Int
 ) : PluginInstancing {
 
-    override val state: InstancingState
-        get() = InstancingState.fromNative(wasmMod.uapmdInstancingState(handle))
+    override val state: Int
+        get() = wasmMod.uapmdInstancingState(handle)
 
     override fun makeAlive(callback: (String?) -> Unit) {
         val cbId = nextCallbackId()

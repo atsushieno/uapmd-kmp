@@ -11,8 +11,8 @@ class JsAudioWorkers internal constructor(private val engine: Int) : AudioWorker
         get() = (jsMod._uapmd_engine_audio_workers_stop_on_deadline(engine) as Int) != 0
         set(value) { jsMod._uapmd_engine_audio_workers_set_stop_on_deadline(engine, value) }
     override fun waitForWorkers() { jsMod._uapmd_engine_audio_workers_wait(engine) }
-    override val fault: AudioWorkerFault
-        get() = AudioWorkerFault.fromNative(jsMod._uapmd_engine_audio_workers_fault(engine) as Int)
+    override val fault: Int
+        get() = (jsMod._uapmd_engine_audio_workers_fault(engine) as Int)
     override fun resetFault() { jsMod._uapmd_engine_audio_workers_reset_fault(engine) }
 }
 
@@ -91,9 +91,9 @@ class JsSequencerEngine internal constructor(
         }
 
     override fun trackFreezePolicy(trackIndex: Int) =
-        FreezePolicy.fromNative(jsMod._uapmd_engine_track_freeze_policy(handle, trackIndex) as Int)
+        (jsMod._uapmd_engine_track_freeze_policy(handle, trackIndex) as Int)
     override fun trackFreezeState(trackIndex: Int) =
-        FreezeRuntimeState.fromNative(jsMod._uapmd_engine_track_freeze_state(handle, trackIndex) as Int)
+        (jsMod._uapmd_engine_track_freeze_state(handle, trackIndex) as Int)
 
     // Same 40-byte layout as the wasm path; getValue reads through the module heap.
     override fun trackFreezeRenderProgress(trackIndex: Int): OfflineRenderProgress? {
@@ -187,8 +187,8 @@ class JsSequencerEngine internal constructor(
         get() = jsMod._uapmd_engine_get_offline_rendering(handle) as Boolean
         set(value) { jsMod._uapmd_engine_set_offline_rendering(handle, value) }
 
-    override fun setAudioProcessingMode(instanceId: Int, mode: AudioProcessingMode, restartProcessing: Boolean): Int =
-        jsMod._uapmd_engine_set_audio_processing_mode(handle, instanceId, mode.nativeValue, restartProcessing) as Int
+    override fun setAudioProcessingMode(instanceId: Int, mode: Int, restartProcessing: Boolean): Int =
+        jsMod._uapmd_engine_set_audio_processing_mode(handle, instanceId, mode, restartProcessing) as Int
 
     override fun setActive(active: Boolean)        = jsMod._uapmd_engine_set_active(handle, active)
     override fun setExternalPump(enabled: Boolean) = jsMod._uapmd_engine_set_external_pump(handle, enabled)

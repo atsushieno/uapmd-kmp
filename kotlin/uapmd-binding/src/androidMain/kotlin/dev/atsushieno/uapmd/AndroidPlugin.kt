@@ -33,9 +33,9 @@ class AndroidPluginInstance internal constructor(
     override fun startProcessing(): Int = JniBridge.uapmdInstanceStartProcessing(handle)
     override fun stopProcessing(): Int = JniBridge.uapmdInstanceStopProcessing(handle)
 
-    override var audioProcessingMode: AudioProcessingMode
-        get() = AudioProcessingMode.fromNative(JniBridge.uapmdInstanceGetAudioProcessingMode(handle))
-        set(value) { JniBridge.uapmdInstanceSetAudioProcessingMode(handle, value.nativeValue) }
+    override var audioProcessingMode: Int
+        get() = JniBridge.uapmdInstanceGetAudioProcessingMode(handle)
+        set(value) { JniBridge.uapmdInstanceSetAudioProcessingMode(handle, value) }
 
     override val latencyInSamples: UInt get() = JniBridge.uapmdInstanceLatencyInSamples(handle).toUInt()
     override val tailLengthInSeconds: Double get() = JniBridge.uapmdInstanceTailLengthInSeconds(handle)
@@ -108,7 +108,7 @@ class AndroidPluginInstance internal constructor(
     override fun loadStateSync(data: ByteArray) = JniBridge.uapmdInstanceLoadStateSync(handle, data)
 
     override fun requestState(
-        ctx: StateContextType,
+        ctx: Int,
         includeUiState: Boolean,
         callback: (ByteArray?, String?) -> Unit
     ) {
@@ -116,12 +116,12 @@ class AndroidPluginInstance internal constructor(
             @Suppress("unused")
             fun invoke(state: ByteArray?, error: String?) = callback(state, error)
         }
-        JniBridge.uapmdInstanceRequestState(handle, ctx.nativeValue, includeUiState, cb)
+        JniBridge.uapmdInstanceRequestState(handle, ctx, includeUiState, cb)
     }
 
     override fun loadState(
         data: ByteArray,
-        ctx: StateContextType,
+        ctx: Int,
         includeUiState: Boolean,
         callback: (String?) -> Unit
     ) {
@@ -129,7 +129,7 @@ class AndroidPluginInstance internal constructor(
             @Suppress("unused")
             fun invoke(error: String?) = callback(error)
         }
-        JniBridge.uapmdInstanceLoadState(handle, data, ctx.nativeValue, includeUiState, cb)
+        JniBridge.uapmdInstanceLoadState(handle, data, ctx, includeUiState, cb)
     }
 
     override val uiCapabilities: PluginUiCapabilities
@@ -175,11 +175,7 @@ class AndroidPluginInstance internal constructor(
                 webContainerId = host.containerId
             }
         }
-        val role = when (request.role) {
-            PluginUiPresentationRole.COMPACT -> 0
-            PluginUiPresentationRole.FULL -> 1
-            PluginUiPresentationRole.AUXILIARY -> 2
-        }
+        val role = request.role
         val presentationHandle = JniBridge.uapmdInstanceCreateUiPresentation(
             handle,
             hostKind,
@@ -206,7 +202,7 @@ class AndroidPluginInstance internal constructor(
     ) : PluginUiPresentation {
 
         override val host: PluginUiHost get() = request.host
-        override val role: PluginUiPresentationRole get() = request.role
+        override val role: Int get() = request.role
         override val mode: PluginUiPresentationMode get() = request.mode
         override val isVisible: Boolean get() = JniBridge.uapmdUiPresentationIsVisible(presentationHandle)
         override val canResize: Boolean get() = JniBridge.uapmdUiPresentationCanUiResize(presentationHandle)

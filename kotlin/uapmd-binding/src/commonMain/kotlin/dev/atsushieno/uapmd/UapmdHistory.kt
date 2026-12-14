@@ -6,20 +6,22 @@ package dev.atsushieno.uapmd
  * Who is making a change. [User] and [Remote] edits enter the undo history;
  * [Load], [UndoRedo] and [Internal] changes are applied without being recorded.
  */
-enum class MutationOrigin(val nativeValue: Int) {
-    User(0), UndoRedo(1), Load(2), Remote(3), Internal(4);
-
-    companion object {
-        fun fromNative(v: Int): MutationOrigin = entries.firstOrNull { it.nativeValue == v } ?: User
-    }
+object MutationOrigin {
+    const val User: Int = 0
+    const val UndoRedo: Int = 1
+    const val Load: Int = 2
+    const val Remote: Int = 3
+    const val Internal: Int = 4
 }
 
-enum class UndoStatus(val nativeValue: Int) {
-    Succeeded(0), Busy(1), NothingToUndo(2), NothingToRedo(3), Failed(4), Cancelled(5), Stopped(6);
-
-    companion object {
-        fun fromNative(v: Int): UndoStatus = entries.firstOrNull { it.nativeValue == v } ?: Failed
-    }
+object UndoStatus {
+    const val Succeeded: Int = 0
+    const val Busy: Int = 1
+    const val NothingToUndo: Int = 2
+    const val NothingToRedo: Int = 3
+    const val Failed: Int = 4
+    const val Cancelled: Int = 5
+    const val Stopped: Int = 6
 }
 
 /**
@@ -27,15 +29,12 @@ enum class UndoStatus(val nativeValue: Int) {
  * already carries ([Restore], which is what undoing a delete requires) or is
  * given fresh ones ([Mint], which is what paste and duplicate require).
  */
-enum class ObjectIdPolicy(val nativeValue: Int) {
-    Restore(0), Mint(1);
-
-    companion object {
-        fun fromNative(v: Int): ObjectIdPolicy = entries.firstOrNull { it.nativeValue == v } ?: Mint
-    }
+object ObjectIdPolicy {
+    const val Restore: Int = 0
+    const val Mint: Int = 1
 }
 
-data class UndoResult(val status: UndoStatus, val error: String?) {
+data class UndoResult(val status: Int, val error: String?) {
     val succeeded: Boolean get() = status == UndoStatus.Succeeded
 
     companion object {
@@ -59,24 +58,22 @@ data class UndoState(
     val savedStateId: Long
 )
 
-enum class TimeReferenceType(val nativeValue: Int) {
-    ContainerStart(0), ContainerEnd(1), Point(2);
-
-    companion object {
-        fun fromNative(v: Int): TimeReferenceType = entries.firstOrNull { it.nativeValue == v } ?: ContainerStart
-    }
+object TimeReferenceType {
+    const val ContainerStart: Int = 0
+    const val ContainerEnd: Int = 1
+    const val Point: Int = 2
 }
 
-enum class WarpReferenceType(val nativeValue: Int) {
-    Manual(0), ClipStart(1), ClipEnd(2), ClipMarker(3), MasterMarker(4);
-
-    companion object {
-        fun fromNative(v: Int): WarpReferenceType = entries.firstOrNull { it.nativeValue == v } ?: Manual
-    }
+object WarpReferenceType {
+    const val Manual: Int = 0
+    const val ClipStart: Int = 1
+    const val ClipEnd: Int = 2
+    const val ClipMarker: Int = 3
+    const val MasterMarker: Int = 4
 }
 
 data class TimeReference(
-    val type: TimeReferenceType = TimeReferenceType.ContainerStart,
+    val type: Int = TimeReferenceType.ContainerStart,
     val referenceId: String = "",
     /** Seconds. */
     val offset: Double = 0.0
@@ -90,7 +87,7 @@ data class TimeReference(
 data class ClipMarkerData(
     val markerId: String,
     val clipPositionOffset: Double,
-    val referenceType: WarpReferenceType = WarpReferenceType.Manual,
+    val referenceType: Int = WarpReferenceType.Manual,
     val referenceClipId: String = "",
     val referenceMarkerId: String = "",
     val name: String = ""
@@ -99,7 +96,7 @@ data class ClipMarkerData(
 data class AudioWarpPointData(
     val clipPositionOffset: Double,
     val speedRatio: Double,
-    val referenceType: WarpReferenceType = WarpReferenceType.Manual,
+    val referenceType: Int = WarpReferenceType.Manual,
     val referenceClipId: String = "",
     val referenceMarkerId: String = ""
 )
@@ -109,7 +106,7 @@ data class ClipAddress(val trackReferenceId: String, val clipReferenceId: String
 
 /** Which parts of a captured track are applied when it is attached. */
 data class TrackAttachOptions(
-    val idPolicy: ObjectIdPolicy = ObjectIdPolicy.Mint,
+    val idPolicy: Int = ObjectIdPolicy.Mint,
     /** Negative appends. */
     val insertionIndex: Int = -1,
     val includePlugins: Boolean = true,
@@ -155,12 +152,9 @@ data class TrackPluginFragment(
  * inline. A gesture should almost always stay [PerCommand]: it lasts as long as
  * the user drags, and batching would freeze every observer for that long.
  */
-enum class StepEventBatching(val nativeValue: Int) {
-    PerCommand(0), WholeStep(1);
-
-    companion object {
-        fun fromNative(v: Int): StepEventBatching = entries.firstOrNull { it.nativeValue == v } ?: PerCommand
-    }
+object StepEventBatching {
+    const val PerCommand: Int = 0
+    const val WholeStep: Int = 1
 }
 
 /**
@@ -181,8 +175,8 @@ interface CommandManager {
      */
     fun beginStep(
         description: String,
-        origin: MutationOrigin = MutationOrigin.User,
-        batching: StepEventBatching = StepEventBatching.PerCommand
+        origin: Int = MutationOrigin.User,
+        batching: Int = StepEventBatching.PerCommand
     ): UndoResult
     fun endStep(completion: ((UndoResult) -> Unit)? = null)
     /** Reverts every child that already ran, in reverse order. */
@@ -195,8 +189,8 @@ interface CommandManager {
      */
     fun beginGesture(
         description: String,
-        origin: MutationOrigin = MutationOrigin.User,
-        batching: StepEventBatching = StepEventBatching.PerCommand
+        origin: Int = MutationOrigin.User,
+        batching: Int = StepEventBatching.PerCommand
     ): UndoResult
     fun endGesture(completion: ((UndoResult) -> Unit)? = null)
     fun cancelGesture(completion: ((UndoResult) -> Unit)? = null)
@@ -231,11 +225,11 @@ interface CommandManager {
 interface ProjectCommands {
     val history: CommandManager
 
-    fun setClipEnabled(trackIndex: Int, clipId: Int, enabled: Boolean, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setClipAnchor(trackIndex: Int, clipId: Int, anchor: TimeReference, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setClipGain(trackIndex: Int, clipId: Int, gain: Double, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setClipMuted(trackIndex: Int, clipId: Int, muted: Boolean, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun resizeClip(trackIndex: Int, clipId: Int, newDurationSamples: Long, origin: MutationOrigin = MutationOrigin.User): Boolean
+    fun setClipEnabled(trackIndex: Int, clipId: Int, enabled: Boolean, origin: Int = MutationOrigin.User): Boolean
+    fun setClipAnchor(trackIndex: Int, clipId: Int, anchor: TimeReference, origin: Int = MutationOrigin.User): Boolean
+    fun setClipGain(trackIndex: Int, clipId: Int, gain: Double, origin: Int = MutationOrigin.User): Boolean
+    fun setClipMuted(trackIndex: Int, clipId: Int, muted: Boolean, origin: Int = MutationOrigin.User): Boolean
+    fun resizeClip(trackIndex: Int, clipId: Int, newDurationSamples: Long, origin: Int = MutationOrigin.User): Boolean
     /**
      * Moves the clip's start by [deltaSamples] while its content and its end stay
      * where they are: positive cuts the beginning off, negative brings back what an
@@ -243,23 +237,23 @@ interface ProjectCommands {
      * shifted along so the new room is part of it; an audio clip cannot start
      * before its source.
      */
-    fun trimClipStart(trackIndex: Int, clipId: Int, deltaSamples: Long, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setClipName(trackIndex: Int, clipId: Int, name: String, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setClipFilepath(trackIndex: Int, clipId: Int, filepath: String, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setClipNeedsFileSave(trackIndex: Int, clipId: Int, needsSave: Boolean, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setClipMarkers(trackIndex: Int, clipId: Int, markers: List<ClipMarkerData>, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setClipAudioWarps(trackIndex: Int, clipId: Int, warps: List<AudioWarpPointData>, origin: MutationOrigin = MutationOrigin.User): Boolean
+    fun trimClipStart(trackIndex: Int, clipId: Int, deltaSamples: Long, origin: Int = MutationOrigin.User): Boolean
+    fun setClipName(trackIndex: Int, clipId: Int, name: String, origin: Int = MutationOrigin.User): Boolean
+    fun setClipFilepath(trackIndex: Int, clipId: Int, filepath: String, origin: Int = MutationOrigin.User): Boolean
+    fun setClipNeedsFileSave(trackIndex: Int, clipId: Int, needsSave: Boolean, origin: Int = MutationOrigin.User): Boolean
+    fun setClipMarkers(trackIndex: Int, clipId: Int, markers: List<ClipMarkerData>, origin: Int = MutationOrigin.User): Boolean
+    fun setClipAudioWarps(trackIndex: Int, clipId: Int, warps: List<AudioWarpPointData>, origin: Int = MutationOrigin.User): Boolean
 
     /** Rejects properties that are not [TrackProperties.valid]. */
-    fun setTrackProperties(trackIndex: Int, properties: TrackProperties, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setTrackGain(trackIndex: Int, gain: Double, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setTrackMuted(trackIndex: Int, muted: Boolean, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setTrackSolo(trackIndex: Int, solo: Boolean, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setTrackBypassed(trackIndex: Int, bypassed: Boolean, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setTrackFreezePolicyEnabled(trackIndex: Int, enabled: Boolean, origin: MutationOrigin = MutationOrigin.User): Boolean
+    fun setTrackProperties(trackIndex: Int, properties: TrackProperties, origin: Int = MutationOrigin.User): Boolean
+    fun setTrackGain(trackIndex: Int, gain: Double, origin: Int = MutationOrigin.User): Boolean
+    fun setTrackMuted(trackIndex: Int, muted: Boolean, origin: Int = MutationOrigin.User): Boolean
+    fun setTrackSolo(trackIndex: Int, solo: Boolean, origin: Int = MutationOrigin.User): Boolean
+    fun setTrackBypassed(trackIndex: Int, bypassed: Boolean, origin: Int = MutationOrigin.User): Boolean
+    fun setTrackFreezePolicyEnabled(trackIndex: Int, enabled: Boolean, origin: Int = MutationOrigin.User): Boolean
 
-    fun setPluginBypassed(instanceId: Int, bypassed: Boolean, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setPluginParameterValue(instanceId: Int, parameterIndex: Int, value: Double, origin: MutationOrigin = MutationOrigin.User): Boolean
+    fun setPluginBypassed(instanceId: Int, bypassed: Boolean, origin: Int = MutationOrigin.User): Boolean
+    fun setPluginParameterValue(instanceId: Int, parameterIndex: Int, value: Double, origin: Int = MutationOrigin.User): Boolean
     /**
      * Per-note edits share the plug-in's identity and history, so changing the
      * selected key, channel or group does not silently bypass undo.
@@ -274,19 +268,19 @@ interface ProjectCommands {
         extra: Int,
         parameterIndex: Int,
         value: Double,
-        origin: MutationOrigin = MutationOrigin.User
+        origin: Int = MutationOrigin.User
     ): Boolean
-    fun setPluginGroup(instanceId: Int, group: UByte, origin: MutationOrigin = MutationOrigin.User): Boolean
+    fun setPluginGroup(instanceId: Int, group: UByte, origin: Int = MutationOrigin.User): Boolean
 
     /**
      * The caller is responsible for validating marker identity and reference
      * cycles before submitting.
      */
-    fun setMasterTrackMarkers(markers: List<ClipMarkerData>, origin: MutationOrigin = MutationOrigin.User): Boolean
+    fun setMasterTrackMarkers(markers: List<ClipMarkerData>, origin: Int = MutationOrigin.User): Boolean
 
-    fun addDeviceInputToTrack(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun setDeviceInputChannels(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun removeDeviceInputFromTrack(trackIndex: Int, sourceNodeId: Int, origin: MutationOrigin = MutationOrigin.User): Boolean
+    fun addDeviceInputToTrack(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: Int = MutationOrigin.User): Boolean
+    fun setDeviceInputChannels(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: Int = MutationOrigin.User): Boolean
+    fun removeDeviceInputFromTrack(trackIndex: Int, sourceNodeId: Int, origin: Int = MutationOrigin.User): Boolean
 
     /**
      * Track graph edges. Presence is the value here too, so undoing a connect
@@ -294,8 +288,8 @@ interface ProjectCommands {
      * edge -- a cycle, a missing endpoint, a direction mismatch -- and is empty
      * after a call that succeeded.
      */
-    fun connectTrackGraph(trackIndex: Int, connection: GraphConnection, origin: MutationOrigin = MutationOrigin.User): Boolean
-    fun disconnectTrackGraphConnection(trackIndex: Int, connectionId: Long, origin: MutationOrigin = MutationOrigin.User): Boolean
+    fun connectTrackGraph(trackIndex: Int, connection: GraphConnection, origin: Int = MutationOrigin.User): Boolean
+    fun disconnectTrackGraphConnection(trackIndex: Int, connectionId: Long, origin: Int = MutationOrigin.User): Boolean
     val lastGraphError: String
 
     /**
@@ -303,46 +297,39 @@ interface ProjectCommands {
      * event buffer size is the caller's: the project loader and the application
      * model each supply their own.
      */
-    fun replaceTrackGraphType(trackIndex: Int, graphTypeId: String, eventBufferSizeInBytes: Long, origin: MutationOrigin = MutationOrigin.User): Boolean
+    fun replaceTrackGraphType(trackIndex: Int, graphTypeId: String, eventBufferSizeInBytes: Long, origin: Int = MutationOrigin.User): Boolean
 
     /**
      * The complete persisted latency/monitoring configuration, as one history
      * step. To change one field, read the current settings, copy them with that
      * field altered, and submit the whole snapshot.
      */
-    fun setLatencyCompensationSettings(settings: LatencyCompensationSettings, origin: MutationOrigin = MutationOrigin.User): Boolean
+    fun setLatencyCompensationSettings(settings: LatencyCompensationSettings, origin: Int = MutationOrigin.User): Boolean
 }
 
-enum class PlaybackCompensationMode(val nativeValue: Int) {
-    Compensated(0), LowLatency(1);
-
-    companion object {
-        fun fromNative(v: Int): PlaybackCompensationMode = entries.firstOrNull { it.nativeValue == v } ?: Compensated
-    }
+object PlaybackCompensationMode {
+    const val Compensated: Int = 0
+    const val LowLatency: Int = 1
 }
 
-enum class InputMonitoringPolicy(val nativeValue: Int) {
+object InputMonitoringPolicy {
     /**
      * Prefer monitored live input over fully compensated playback on that path
      * when the track is both record-armed and monitor-enabled.
      */
-    TapeStyle(0),
+    const val TapeStyle: Int = 0
     /**
      * Low-latency monitoring only for tracks with live input that are
      * explicitly monitor-enabled; other playback stays compensated.
      */
-    Auto(1),
-    Off(2);
-
-    companion object {
-        fun fromNative(v: Int): InputMonitoringPolicy = entries.firstOrNull { it.nativeValue == v } ?: Auto
-    }
+    const val Auto: Int = 1
+    const val Off: Int = 2
 }
 
 data class LatencyCompensationSettings(
     val implementationId: String = "default",
-    val playbackCompensationMode: PlaybackCompensationMode = PlaybackCompensationMode.Compensated,
-    val inputMonitoringPolicy: InputMonitoringPolicy = InputMonitoringPolicy.Auto,
+    val playbackCompensationMode: Int = PlaybackCompensationMode.Compensated,
+    val inputMonitoringPolicy: Int = InputMonitoringPolicy.Auto,
     val monitoredTrackIndexes: List<Int> = emptyList(),
     val recordArmedTrackIndexes: List<Int> = emptyList(),
     val implementationProperties: Map<String, String> = emptyMap()

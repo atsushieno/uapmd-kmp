@@ -12,8 +12,8 @@ class JvmAudioWorkers internal constructor(private val engine: Pointer) : AudioW
         get() = lib.uapmd_engine_audio_workers_stop_on_deadline(engine)
         set(value) = lib.uapmd_engine_audio_workers_set_stop_on_deadline(engine, value)
     override fun waitForWorkers() = lib.uapmd_engine_audio_workers_wait(engine)
-    override val fault: AudioWorkerFault
-        get() = AudioWorkerFault.fromNative(lib.uapmd_engine_audio_workers_fault(engine))
+    override val fault: Int
+        get() = lib.uapmd_engine_audio_workers_fault(engine)
     override fun resetFault() = lib.uapmd_engine_audio_workers_reset_fault(engine)
 }
 
@@ -73,9 +73,9 @@ class JvmSequencerEngine internal constructor(
         readJvmString { buf, size -> lib.uapmd_engine_track_output_bus_route(handle, trackIndex, bus.toInt(), buf, size) }
 
     override fun trackFreezePolicy(trackIndex: Int) =
-        FreezePolicy.fromNative(lib.uapmd_engine_track_freeze_policy(handle, trackIndex))
+        lib.uapmd_engine_track_freeze_policy(handle, trackIndex)
     override fun trackFreezeState(trackIndex: Int) =
-        FreezeRuntimeState.fromNative(lib.uapmd_engine_track_freeze_state(handle, trackIndex))
+        lib.uapmd_engine_track_freeze_state(handle, trackIndex)
 
     override fun trackFreezeRenderProgress(trackIndex: Int): OfflineRenderProgress? {
         val out = dev.atsushieno.uapmd.jna.UapmdOfflineRenderProgress()
@@ -171,8 +171,8 @@ class JvmSequencerEngine internal constructor(
         get() = lib.uapmd_engine_get_offline_rendering(handle)
         set(value) { lib.uapmd_engine_set_offline_rendering(handle, value) }
 
-    override fun setAudioProcessingMode(instanceId: Int, mode: AudioProcessingMode, restartProcessing: Boolean): Int =
-        lib.uapmd_engine_set_audio_processing_mode(handle, instanceId, mode.nativeValue, restartProcessing)
+    override fun setAudioProcessingMode(instanceId: Int, mode: Int, restartProcessing: Boolean): Int =
+        lib.uapmd_engine_set_audio_processing_mode(handle, instanceId, mode, restartProcessing)
 
     override fun setActive(active: Boolean) = lib.uapmd_engine_set_active(handle, active)
     override fun setExternalPump(enabled: Boolean) = lib.uapmd_engine_set_external_pump(handle, enabled)
@@ -370,7 +370,7 @@ class JvmAudioDeviceManager internal constructor(
         val out = UapmdAudioDeviceInfo()
         if (!lib.uapmd_audio_device_mgr_get_device_info(handle, index.toInt(), out)) return null
         return AudioDeviceInfo(
-            directions = AudioIoDirection.fromNative(out.directions),
+            directions = out.directions,
             id = out.id,
             name = out.name ?: "",
             sampleRate = out.sample_rate.toUInt(),

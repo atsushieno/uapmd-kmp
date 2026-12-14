@@ -127,7 +127,7 @@ class WasmJsFramebufferUi internal constructor(private val handle: Int) : Frameb
                 val k = keysPtr + i * KEY_EVENT_SIZE
                 wasmSetI32(k, event.modifiers)
                 wasmSetI32(k + 4, event.character)
-                wasmSetI32(k + 8, event.key.ordinal)
+                wasmSetI32(k + 8, event.key)
                 wasmSetI8(k + 12, if (event.pressed) 1 else 0)
             }
             wasmMod.uapmdInstanceFbuiDeliverInput(handle, p, if (keys.isEmpty()) 0 else keysPtr, keys.size)
@@ -168,7 +168,7 @@ class WasmJsFramebufferUi internal constructor(private val handle: Int) : Frameb
         width = wasmGetI32(p),
         height = wasmGetI32(p + 4),
         strideBytes = wasmGetI32(p + 8),
-        format = if (wasmGetI32(p + 12) == 1) FramebufferPixelFormat.RGBA8 else FramebufferPixelFormat.BGRA8,
+        format = wasmGetI32(p + 12),
         serial = wasmGetI64(p + 16)
     )
 }

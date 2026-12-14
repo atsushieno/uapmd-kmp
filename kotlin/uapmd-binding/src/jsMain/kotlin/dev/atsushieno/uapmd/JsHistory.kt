@@ -242,7 +242,7 @@ private fun <T> withJsMarkers(markers: List<ClipMarkerData>, block: (Int, Int) -
             val b = base + i * Off.MARKER_SIZE
             jsSetPtr(b + Off.MARKER_ID, cstr(m.markerId))
             jsSetF64(b + Off.MARKER_OFFSET, m.clipPositionOffset)
-            jsSetI32(b + Off.MARKER_REF_TYPE, m.referenceType.nativeValue)
+            jsSetI32(b + Off.MARKER_REF_TYPE, m.referenceType)
             jsSetPtr(b + Off.MARKER_REF_CLIP_ID, cstr(m.referenceClipId))
             jsSetPtr(b + Off.MARKER_REF_MARKER_ID, cstr(m.referenceMarkerId))
             jsSetPtr(b + Off.MARKER_NAME, cstr(m.name))
@@ -270,7 +270,7 @@ private fun <T> withJsWarps(warps: List<AudioWarpPointData>, block: (Int, Int) -
             val b = base + i * Off.WARP_SIZE
             jsSetF64(b + Off.WARP_OFFSET, w.clipPositionOffset)
             jsSetF64(b + Off.WARP_SPEED_RATIO, w.speedRatio)
-            jsSetI32(b + Off.WARP_REF_TYPE, w.referenceType.nativeValue)
+            jsSetI32(b + Off.WARP_REF_TYPE, w.referenceType)
             jsSetPtr(b + Off.WARP_REF_CLIP_ID, cstr(w.referenceClipId))
             jsSetPtr(b + Off.WARP_REF_MARKER_ID, cstr(w.referenceMarkerId))
         }
@@ -284,7 +284,7 @@ private fun <T> withJsWarps(warps: List<AudioWarpPointData>, block: (Int, Int) -
 // ─── Struct decoders ─────────────────────────────────────────────────────────
 
 private fun decodeUndoResult(ptr: Int) = UndoResult(
-    UndoStatus.fromNative(jsGetI32(ptr + Off.RESULT_STATUS)),
+    jsGetI32(ptr + Off.RESULT_STATUS),
     jsGetPtr(ptr + Off.RESULT_ERROR).let { if (it != 0) jsMod.UTF8ToString(it) as String else null }
 )
 
@@ -366,10 +366,10 @@ class JsCommandManager internal constructor(private val handle: Int) : CommandMa
         jsMod._uapmd_command_manager_redo(handle, 0, completion?.let { makeJsUndoCompletion(it) } ?: 0)
     }
 
-    override fun beginStep(description: String, origin: MutationOrigin, batching: StepEventBatching): UndoResult =
+    override fun beginStep(description: String, origin: Int, batching: Int): UndoResult =
         withWasmMem(Off.RESULT_SIZE) { out ->
             withJsCString(description) { d ->
-                jsMod._uapmd_command_manager_begin_step(out, handle, d, origin.nativeValue, batching.nativeValue)
+                jsMod._uapmd_command_manager_begin_step(out, handle, d, origin, batching)
             }
             decodeUndoResult(out)
         }
@@ -382,10 +382,10 @@ class JsCommandManager internal constructor(private val handle: Int) : CommandMa
         jsMod._uapmd_command_manager_cancel_step(handle, 0, completion?.let { makeJsUndoCompletion(it) } ?: 0)
     }
 
-    override fun beginGesture(description: String, origin: MutationOrigin, batching: StepEventBatching): UndoResult =
+    override fun beginGesture(description: String, origin: Int, batching: Int): UndoResult =
         withWasmMem(Off.RESULT_SIZE) { out ->
             withJsCString(description) { d ->
-                jsMod._uapmd_command_manager_begin_gesture(out, handle, d, origin.nativeValue, batching.nativeValue)
+                jsMod._uapmd_command_manager_begin_gesture(out, handle, d, origin, batching)
             }
             decodeUndoResult(out)
         }
@@ -417,126 +417,126 @@ class JsCommandManager internal constructor(private val handle: Int) : CommandMa
 class JsProjectCommands internal constructor(private val handle: Int) : ProjectCommands {
     override val history: CommandManager get() = JsCommandManager(jsMod._uapmd_commands_history(handle) as Int)
 
-    override fun setClipEnabled(trackIndex: Int, clipId: Int, enabled: Boolean, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_set_clip_enabled(handle, trackIndex, clipId, enabled, origin.nativeValue) as Boolean
+    override fun setClipEnabled(trackIndex: Int, clipId: Int, enabled: Boolean, origin: Int): Boolean =
+        jsMod._uapmd_commands_set_clip_enabled(handle, trackIndex, clipId, enabled, origin) as Boolean
 
-    override fun setClipAnchor(trackIndex: Int, clipId: Int, anchor: TimeReference, origin: MutationOrigin): Boolean =
+    override fun setClipAnchor(trackIndex: Int, clipId: Int, anchor: TimeReference, origin: Int): Boolean =
         withWasmMem(Off.TIMEREF_SIZE) { p ->
             withJsCString(anchor.referenceId) { refPtr ->
-                jsSetI32(p + Off.TIMEREF_TYPE, anchor.type.nativeValue)
+                jsSetI32(p + Off.TIMEREF_TYPE, anchor.type)
                 jsSetPtr(p + Off.TIMEREF_REFERENCE_ID, refPtr)
                 jsSetF64(p + Off.TIMEREF_OFFSET, anchor.offset)
-                jsMod._uapmd_commands_set_clip_anchor(handle, trackIndex, clipId, p, origin.nativeValue) as Boolean
+                jsMod._uapmd_commands_set_clip_anchor(handle, trackIndex, clipId, p, origin) as Boolean
             }
         }
 
-    override fun setClipGain(trackIndex: Int, clipId: Int, gain: Double, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_set_clip_gain(handle, trackIndex, clipId, gain, origin.nativeValue) as Boolean
+    override fun setClipGain(trackIndex: Int, clipId: Int, gain: Double, origin: Int): Boolean =
+        jsMod._uapmd_commands_set_clip_gain(handle, trackIndex, clipId, gain, origin) as Boolean
 
-    override fun setClipMuted(trackIndex: Int, clipId: Int, muted: Boolean, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_set_clip_muted(handle, trackIndex, clipId, muted, origin.nativeValue) as Boolean
+    override fun setClipMuted(trackIndex: Int, clipId: Int, muted: Boolean, origin: Int): Boolean =
+        jsMod._uapmd_commands_set_clip_muted(handle, trackIndex, clipId, muted, origin) as Boolean
 
-    override fun resizeClip(trackIndex: Int, clipId: Int, newDurationSamples: Long, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_resize_clip(handle, trackIndex, clipId, bigInt(newDurationSamples), origin.nativeValue) as Boolean
+    override fun resizeClip(trackIndex: Int, clipId: Int, newDurationSamples: Long, origin: Int): Boolean =
+        jsMod._uapmd_commands_resize_clip(handle, trackIndex, clipId, bigInt(newDurationSamples), origin) as Boolean
 
-    override fun trimClipStart(trackIndex: Int, clipId: Int, deltaSamples: Long, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_trim_clip_start(handle, trackIndex, clipId, bigInt(deltaSamples), origin.nativeValue) as Boolean
+    override fun trimClipStart(trackIndex: Int, clipId: Int, deltaSamples: Long, origin: Int): Boolean =
+        jsMod._uapmd_commands_trim_clip_start(handle, trackIndex, clipId, bigInt(deltaSamples), origin) as Boolean
 
-    override fun setClipName(trackIndex: Int, clipId: Int, name: String, origin: MutationOrigin): Boolean =
-        withJsCString(name) { p -> jsMod._uapmd_commands_set_clip_name(handle, trackIndex, clipId, p, origin.nativeValue) as Boolean }
+    override fun setClipName(trackIndex: Int, clipId: Int, name: String, origin: Int): Boolean =
+        withJsCString(name) { p -> jsMod._uapmd_commands_set_clip_name(handle, trackIndex, clipId, p, origin) as Boolean }
 
-    override fun setClipFilepath(trackIndex: Int, clipId: Int, filepath: String, origin: MutationOrigin): Boolean =
-        withJsCString(filepath) { p -> jsMod._uapmd_commands_set_clip_filepath(handle, trackIndex, clipId, p, origin.nativeValue) as Boolean }
+    override fun setClipFilepath(trackIndex: Int, clipId: Int, filepath: String, origin: Int): Boolean =
+        withJsCString(filepath) { p -> jsMod._uapmd_commands_set_clip_filepath(handle, trackIndex, clipId, p, origin) as Boolean }
 
-    override fun setClipNeedsFileSave(trackIndex: Int, clipId: Int, needsSave: Boolean, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_set_clip_needs_file_save(handle, trackIndex, clipId, needsSave, origin.nativeValue) as Boolean
+    override fun setClipNeedsFileSave(trackIndex: Int, clipId: Int, needsSave: Boolean, origin: Int): Boolean =
+        jsMod._uapmd_commands_set_clip_needs_file_save(handle, trackIndex, clipId, needsSave, origin) as Boolean
 
-    override fun setClipMarkers(trackIndex: Int, clipId: Int, markers: List<ClipMarkerData>, origin: MutationOrigin): Boolean =
+    override fun setClipMarkers(trackIndex: Int, clipId: Int, markers: List<ClipMarkerData>, origin: Int): Boolean =
         withJsMarkers(markers) { ptr, count ->
-            jsMod._uapmd_commands_set_clip_markers(handle, trackIndex, clipId, ptr, count, origin.nativeValue) as Boolean
+            jsMod._uapmd_commands_set_clip_markers(handle, trackIndex, clipId, ptr, count, origin) as Boolean
         }
 
-    override fun setClipAudioWarps(trackIndex: Int, clipId: Int, warps: List<AudioWarpPointData>, origin: MutationOrigin): Boolean =
+    override fun setClipAudioWarps(trackIndex: Int, clipId: Int, warps: List<AudioWarpPointData>, origin: Int): Boolean =
         withJsWarps(warps) { ptr, count ->
-            jsMod._uapmd_commands_set_clip_audio_warps(handle, trackIndex, clipId, ptr, count, origin.nativeValue) as Boolean
+            jsMod._uapmd_commands_set_clip_audio_warps(handle, trackIndex, clipId, ptr, count, origin) as Boolean
         }
 
-    override fun setTrackGain(trackIndex: Int, gain: Double, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_set_track_gain(handle, trackIndex, gain, origin.nativeValue) as Boolean
+    override fun setTrackGain(trackIndex: Int, gain: Double, origin: Int): Boolean =
+        jsMod._uapmd_commands_set_track_gain(handle, trackIndex, gain, origin) as Boolean
 
-    override fun setTrackMuted(trackIndex: Int, muted: Boolean, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_set_track_muted(handle, trackIndex, muted, origin.nativeValue) as Boolean
+    override fun setTrackMuted(trackIndex: Int, muted: Boolean, origin: Int): Boolean =
+        jsMod._uapmd_commands_set_track_muted(handle, trackIndex, muted, origin) as Boolean
 
-    override fun setTrackSolo(trackIndex: Int, solo: Boolean, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_set_track_solo(handle, trackIndex, solo, origin.nativeValue) as Boolean
+    override fun setTrackSolo(trackIndex: Int, solo: Boolean, origin: Int): Boolean =
+        jsMod._uapmd_commands_set_track_solo(handle, trackIndex, solo, origin) as Boolean
 
-    override fun setTrackProperties(trackIndex: Int, properties: TrackProperties, origin: MutationOrigin): Boolean =
+    override fun setTrackProperties(trackIndex: Int, properties: TrackProperties, origin: Int): Boolean =
         withJsCString(properties.path) { p ->
             jsMod._uapmd_commands_set_track_properties(handle, trackIndex, properties.color != null,
-                (properties.color ?: 0u).toInt(), p, properties.order, origin.nativeValue) as Boolean
+                (properties.color ?: 0u).toInt(), p, properties.order, origin) as Boolean
         }
 
-    override fun setTrackBypassed(trackIndex: Int, bypassed: Boolean, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_set_track_bypassed(handle, trackIndex, bypassed, origin.nativeValue) as Boolean
+    override fun setTrackBypassed(trackIndex: Int, bypassed: Boolean, origin: Int): Boolean =
+        jsMod._uapmd_commands_set_track_bypassed(handle, trackIndex, bypassed, origin) as Boolean
 
-    override fun setTrackFreezePolicyEnabled(trackIndex: Int, enabled: Boolean, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_set_track_freeze_policy_enabled(handle, trackIndex, enabled, origin.nativeValue) as Boolean
+    override fun setTrackFreezePolicyEnabled(trackIndex: Int, enabled: Boolean, origin: Int): Boolean =
+        jsMod._uapmd_commands_set_track_freeze_policy_enabled(handle, trackIndex, enabled, origin) as Boolean
 
-    override fun setPluginBypassed(instanceId: Int, bypassed: Boolean, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_set_plugin_bypassed(handle, instanceId, bypassed, origin.nativeValue) as Boolean
+    override fun setPluginBypassed(instanceId: Int, bypassed: Boolean, origin: Int): Boolean =
+        jsMod._uapmd_commands_set_plugin_bypassed(handle, instanceId, bypassed, origin) as Boolean
 
-    override fun setPluginParameterValue(instanceId: Int, parameterIndex: Int, value: Double, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_set_plugin_parameter_value(handle, instanceId, parameterIndex, value, origin.nativeValue) as Boolean
+    override fun setPluginParameterValue(instanceId: Int, parameterIndex: Int, value: Double, origin: Int): Boolean =
+        jsMod._uapmd_commands_set_plugin_parameter_value(handle, instanceId, parameterIndex, value, origin) as Boolean
 
     override fun setPluginPerNoteControllerValue(
         instanceId: Int, contextType: Int, note: Int, channel: Int, group: Int, extra: Int,
-        parameterIndex: Int, value: Double, origin: MutationOrigin
+        parameterIndex: Int, value: Double, origin: Int
     ): Boolean = jsMod._uapmd_commands_set_plugin_per_note_controller_value(
-        handle, instanceId, contextType, note, channel, group, extra, parameterIndex, value, origin.nativeValue
+        handle, instanceId, contextType, note, channel, group, extra, parameterIndex, value, origin
     ) as Boolean
 
-    override fun setPluginGroup(instanceId: Int, group: UByte, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_set_plugin_group(handle, instanceId, group.toInt(), origin.nativeValue) as Boolean
+    override fun setPluginGroup(instanceId: Int, group: UByte, origin: Int): Boolean =
+        jsMod._uapmd_commands_set_plugin_group(handle, instanceId, group.toInt(), origin) as Boolean
 
-    override fun setMasterTrackMarkers(markers: List<ClipMarkerData>, origin: MutationOrigin): Boolean =
+    override fun setMasterTrackMarkers(markers: List<ClipMarkerData>, origin: Int): Boolean =
         withJsMarkers(markers) { ptr, count ->
-            jsMod._uapmd_commands_set_master_track_markers(handle, ptr, count, origin.nativeValue) as Boolean
+            jsMod._uapmd_commands_set_master_track_markers(handle, ptr, count, origin) as Boolean
         }
 
-    override fun addDeviceInputToTrack(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: MutationOrigin): Boolean =
+    override fun addDeviceInputToTrack(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: Int): Boolean =
         withJsUInts(channelIndices) { ptr, count ->
-            jsMod._uapmd_commands_add_device_input_to_track(handle, trackIndex, sourceNodeId, ptr, count, origin.nativeValue) as Boolean
+            jsMod._uapmd_commands_add_device_input_to_track(handle, trackIndex, sourceNodeId, ptr, count, origin) as Boolean
         }
 
-    override fun setDeviceInputChannels(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: MutationOrigin): Boolean =
+    override fun setDeviceInputChannels(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: Int): Boolean =
         withJsUInts(channelIndices) { ptr, count ->
-            jsMod._uapmd_commands_set_device_input_channels(handle, trackIndex, sourceNodeId, ptr, count, origin.nativeValue) as Boolean
+            jsMod._uapmd_commands_set_device_input_channels(handle, trackIndex, sourceNodeId, ptr, count, origin) as Boolean
         }
 
-    override fun removeDeviceInputFromTrack(trackIndex: Int, sourceNodeId: Int, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_commands_remove_device_input_from_track(handle, trackIndex, sourceNodeId, origin.nativeValue) as Boolean
+    override fun removeDeviceInputFromTrack(trackIndex: Int, sourceNodeId: Int, origin: Int): Boolean =
+        jsMod._uapmd_commands_remove_device_input_from_track(handle, trackIndex, sourceNodeId, origin) as Boolean
 
-    override fun connectTrackGraph(trackIndex: Int, connection: GraphConnection, origin: MutationOrigin): Boolean =
+    override fun connectTrackGraph(trackIndex: Int, connection: GraphConnection, origin: Int): Boolean =
         withJsGraphConnection(connection) { ptr ->
-            jsMod._uapmd_commands_connect_track_graph(handle, trackIndex, ptr, origin.nativeValue) as Boolean
+            jsMod._uapmd_commands_connect_track_graph(handle, trackIndex, ptr, origin) as Boolean
         }
 
-    override fun disconnectTrackGraphConnection(trackIndex: Int, connectionId: Long, origin: MutationOrigin): Boolean =
+    override fun disconnectTrackGraphConnection(trackIndex: Int, connectionId: Long, origin: Int): Boolean =
         jsMod._uapmd_commands_disconnect_track_graph_connection(
-            handle, trackIndex, bigInt(connectionId), origin.nativeValue) as Boolean
+            handle, trackIndex, bigInt(connectionId), origin) as Boolean
 
     override val lastGraphError: String
         get() = (jsMod._uapmd_commands_last_graph_error() as Int).let { if (it != 0) jsMod.UTF8ToString(it) as String else "" }
 
-    override fun replaceTrackGraphType(trackIndex: Int, graphTypeId: String, eventBufferSizeInBytes: Long, origin: MutationOrigin): Boolean =
+    override fun replaceTrackGraphType(trackIndex: Int, graphTypeId: String, eventBufferSizeInBytes: Long, origin: Int): Boolean =
         withJsCString(graphTypeId) { ptr ->
             jsMod._uapmd_commands_replace_track_graph_type(
-                handle, trackIndex, ptr, eventBufferSizeInBytes.toInt(), origin.nativeValue) as Boolean
+                handle, trackIndex, ptr, eventBufferSizeInBytes.toInt(), origin) as Boolean
         }
 
-    override fun setLatencyCompensationSettings(settings: LatencyCompensationSettings, origin: MutationOrigin): Boolean =
+    override fun setLatencyCompensationSettings(settings: LatencyCompensationSettings, origin: Int): Boolean =
         withJsLatencySettings(settings) { ptr ->
-            jsMod._uapmd_commands_set_latency_compensation_settings(handle, ptr, origin.nativeValue) as Boolean
+            jsMod._uapmd_commands_set_latency_compensation_settings(handle, ptr, origin) as Boolean
         }
 }
 
@@ -563,9 +563,9 @@ private fun <T> withJsGraphConnection(connection: GraphConnection, block: (Int) 
     val ptr = jsMod._malloc(Off.GRAPH_CONNECTION_SIZE) as Int
     return try {
         jsSetI64(ptr + Off.GRAPH_CONN_ID, connection.id)
-        jsSetI32(ptr + Off.GRAPH_CONN_BUS_TYPE, connection.busType.nativeValue)
+        jsSetI32(ptr + Off.GRAPH_CONN_BUS_TYPE, connection.busType)
         fun writeEndpoint(base: Int, e: GraphEndpoint) {
-            jsSetI32(base + Off.GRAPH_ENDPOINT_TYPE, e.type.nativeValue)
+            jsSetI32(base + Off.GRAPH_ENDPOINT_TYPE, e.type)
             jsSetPtr(base + Off.GRAPH_ENDPOINT_NODE_ID, cstr(e.nodeId))
             jsSetI32(base + Off.GRAPH_ENDPOINT_INSTANCE_ID, e.instanceId)
             jsSetI32(base + Off.GRAPH_ENDPOINT_BUS_INDEX, e.busIndex.toInt())
@@ -598,8 +598,8 @@ private fun <T> withJsLatencySettings(settings: LatencyCompensationSettings, blo
     val ptr = jsMod._malloc(Off.LATENCY_SETTINGS_SIZE) as Int
     return try {
         jsSetPtr(ptr + Off.LATENCY_IMPLEMENTATION_ID, cstr(settings.implementationId))
-        jsSetI32(ptr + Off.LATENCY_PLAYBACK_MODE, settings.playbackCompensationMode.nativeValue)
-        jsSetI32(ptr + Off.LATENCY_MONITORING_POLICY, settings.inputMonitoringPolicy.nativeValue)
+        jsSetI32(ptr + Off.LATENCY_PLAYBACK_MODE, settings.playbackCompensationMode)
+        jsSetI32(ptr + Off.LATENCY_MONITORING_POLICY, settings.inputMonitoringPolicy)
         jsSetPtr(ptr + Off.LATENCY_MONITORED, ints(settings.monitoredTrackIndexes))
         jsSetI32(ptr + Off.LATENCY_MONITORED_COUNT, settings.monitoredTrackIndexes.size)
         jsSetPtr(ptr + Off.LATENCY_ARMED, ints(settings.recordArmedTrackIndexes))
@@ -678,7 +678,7 @@ class JsClipFragment internal constructor(
                 muted = jsGetBool(p + Off.CLIP_MUTED),
                 name = jsGetStr(p + Off.CLIP_NAME),
                 filepath = jsGetStr(p + Off.CLIP_FILEPATH),
-                clipType = ClipType.fromNative(jsGetI32(p + Off.CLIP_TYPE)),
+                clipType = jsGetI32(p + Off.CLIP_TYPE),
                 sourceOffsetSamples = jsGetI64(p + Off.CLIP_SOURCE_OFFSET)
             )
         }
@@ -795,17 +795,17 @@ internal class JsTimelineHistory(private val handle: Int) {
         }
     }
 
-    fun removeClip(trackIndex: Int, clipId: Int, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_tl_remove_clip_with_origin(handle, trackIndex, clipId, origin.nativeValue) as Boolean
+    fun removeClip(trackIndex: Int, clipId: Int, origin: Int): Boolean =
+        jsMod._uapmd_tl_remove_clip_with_origin(handle, trackIndex, clipId, origin) as Boolean
 
-    fun clearClipsFromTrack(trackIndex: Int, origin: MutationOrigin): Boolean =
-        jsMod._uapmd_tl_clear_clips_from_track(handle, trackIndex, origin.nativeValue) as Boolean
+    fun clearClipsFromTrack(trackIndex: Int, origin: Int): Boolean =
+        jsMod._uapmd_tl_clear_clips_from_track(handle, trackIndex, origin) as Boolean
 
     fun isClipEnabled(trackIndex: Int, clipId: Int): Boolean =
         jsMod._uapmd_tl_clip_enabled(handle, trackIndex, clipId) as Boolean
 
     fun replaceMidiClipContent(
-        trackIndex: Int, clipId: Int, umpEvents: UIntArray, tickTimestamps: LongArray, origin: MutationOrigin
+        trackIndex: Int, clipId: Int, umpEvents: UIntArray, tickTimestamps: LongArray, origin: Int
     ): Boolean = withWasmMem(maxOf(1, umpEvents.size * 4)) { eventsPtr ->
         withWasmMem(maxOf(1, tickTimestamps.size * 8)) { ticksPtr ->
             umpEvents.forEachIndexed { i, v -> jsSetI32(eventsPtr + i * 4, v.toInt()) }
@@ -817,7 +817,7 @@ internal class JsTimelineHistory(private val handle: Int) {
                 handle, trackIndex, clipId,
                 if (umpEvents.isEmpty()) 0 else eventsPtr, umpEvents.size,
                 if (tickTimestamps.isEmpty()) 0 else ticksPtr, tickTimestamps.size,
-                origin.nativeValue
+                origin
             ) as Boolean
         }
     }
@@ -825,14 +825,14 @@ internal class JsTimelineHistory(private val handle: Int) {
     fun replaceAudioClipContent(
         trackIndex: Int, clipId: Int, filepath: String,
         markers: List<ClipMarkerData>, warps: List<AudioWarpPointData>,
-        masterMarkers: List<ClipMarkerData>, origin: MutationOrigin
+        masterMarkers: List<ClipMarkerData>, origin: Int
     ): Boolean = withJsCString(filepath) { fp ->
         withJsMarkers(markers) { mPtr, mCount ->
             withJsWarps(warps) { wPtr, wCount ->
                 withJsMarkers(masterMarkers) { mmPtr, mmCount ->
                     jsMod._uapmd_tl_replace_audio_clip_content(
                         handle, trackIndex, clipId, fp,
-                        mPtr, mCount, wPtr, wCount, mmPtr, mmCount, origin.nativeValue
+                        mPtr, mCount, wPtr, wCount, mmPtr, mmCount, origin
                     ) as Boolean
                 }
             }
@@ -843,10 +843,10 @@ internal class JsTimelineHistory(private val handle: Int) {
         (jsMod._uapmd_tl_capture_clip_fragment(handle, trackIndex, clipId) as Int)
             .takeIf { it != 0 }?.let { JsClipFragment(it, owned = true) }
 
-    fun attachClipFragment(trackIndex: Int, fragment: ClipFragment, idPolicy: ObjectIdPolicy): ClipAddResult =
+    fun attachClipFragment(trackIndex: Int, fragment: ClipFragment, idPolicy: Int): ClipAddResult =
         withWasmMem(Off.CLIP_ADD_SIZE) { out ->
             jsMod._uapmd_tl_attach_clip_fragment(
-                out, handle, trackIndex, (fragment as JsClipFragment).handle, idPolicy.nativeValue
+                out, handle, trackIndex, (fragment as JsClipFragment).handle, idPolicy
             )
             jsDecodeClipAddResult(out)
         }
@@ -865,7 +865,7 @@ internal class JsTimelineHistory(private val handle: Int) {
 
     fun attachTrackFragment(fragment: TrackFragment, options: TrackAttachOptions, callback: (Int, String?) -> Unit) {
         withWasmMem(Off.ATTACH_SIZE) { p ->
-            jsSetI32(p + Off.ATTACH_ID_POLICY, options.idPolicy.nativeValue)
+            jsSetI32(p + Off.ATTACH_ID_POLICY, options.idPolicy)
             jsSetI32(p + Off.ATTACH_INSERTION_INDEX, options.insertionIndex)
             jsSetI8(p + Off.ATTACH_INCLUDE_PLUGINS, if (options.includePlugins) 1 else 0)
             jsSetI8(p + Off.ATTACH_INCLUDE_PLUGIN_STATE, if (options.includePluginState) 1 else 0)
@@ -876,44 +876,44 @@ internal class JsTimelineHistory(private val handle: Int) {
         }
     }
 
-    fun addEmptyTrack(origin: MutationOrigin, callback: (Int, String?) -> Unit) {
-        jsMod._uapmd_tl_add_empty_track(handle, origin.nativeValue, 0, makeJsTrackMutation(callback))
+    fun addEmptyTrack(origin: Int, callback: (Int, String?) -> Unit) {
+        jsMod._uapmd_tl_add_empty_track(handle, origin, 0, makeJsTrackMutation(callback))
     }
 
-    fun removeTrack(trackIndex: Int, origin: MutationOrigin, callback: (Int, String?) -> Unit) {
-        jsMod._uapmd_tl_remove_track(handle, trackIndex, origin.nativeValue, 0, makeJsTrackMutation(callback))
+    fun removeTrack(trackIndex: Int, origin: Int, callback: (Int, String?) -> Unit) {
+        jsMod._uapmd_tl_remove_track(handle, trackIndex, origin, 0, makeJsTrackMutation(callback))
     }
 
-    fun recordTrackAddition(trackIndex: Int, origin: MutationOrigin, callback: (Int, String?) -> Unit) {
-        jsMod._uapmd_tl_record_track_addition(handle, trackIndex, origin.nativeValue, 0, makeJsTrackMutation(callback))
+    fun recordTrackAddition(trackIndex: Int, origin: Int, callback: (Int, String?) -> Unit) {
+        jsMod._uapmd_tl_record_track_addition(handle, trackIndex, origin, 0, makeJsTrackMutation(callback))
     }
 
-    fun setPluginState(instanceId: Int, state: ByteArray, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) {
+    fun setPluginState(instanceId: Int, state: ByteArray, origin: Int, completion: ((UndoResult) -> Unit)?) {
         withWasmMem(maxOf(1, state.size)) { p ->
             state.forEachIndexed { i, b -> jsSetI8(p + i, b.toInt()) }
             jsMod._uapmd_tl_set_plugin_state(
-                handle, instanceId, if (state.isEmpty()) 0 else p, state.size, origin.nativeValue,
+                handle, instanceId, if (state.isEmpty()) 0 else p, state.size, origin,
                 0, completion?.let { makeJsUndoCompletion(it) } ?: 0
             )
         }
     }
 
-    fun loadPluginPreset(instanceId: Int, presetIndex: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) {
+    fun loadPluginPreset(instanceId: Int, presetIndex: Int, origin: Int, completion: ((UndoResult) -> Unit)?) {
         jsMod._uapmd_tl_load_plugin_preset(
-            handle, instanceId, presetIndex, origin.nativeValue, 0,
+            handle, instanceId, presetIndex, origin, 0,
             completion?.let { makeJsUndoCompletion(it) } ?: 0
         )
     }
 
-    fun recordPluginInstanceAddition(instanceId: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) {
+    fun recordPluginInstanceAddition(instanceId: Int, origin: Int, completion: ((UndoResult) -> Unit)?) {
         jsMod._uapmd_tl_record_plugin_instance_addition(
-            handle, instanceId, origin.nativeValue, 0, completion?.let { makeJsUndoCompletion(it) } ?: 0
+            handle, instanceId, origin, 0, completion?.let { makeJsUndoCompletion(it) } ?: 0
         )
     }
 
-    fun removePluginInstance(instanceId: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) {
+    fun removePluginInstance(instanceId: Int, origin: Int, completion: ((UndoResult) -> Unit)?) {
         jsMod._uapmd_tl_remove_plugin_instance(
-            handle, instanceId, origin.nativeValue, 0, completion?.let { makeJsUndoCompletion(it) } ?: 0
+            handle, instanceId, origin, 0, completion?.let { makeJsUndoCompletion(it) } ?: 0
         )
     }
 
@@ -939,7 +939,7 @@ internal class JsEngineHistory(private val handle: Int) {
                     ClipMarkerData(
                         markerId = jsGetStr(out + Off.MARKER_ID),
                         clipPositionOffset = jsGetF64(out + Off.MARKER_OFFSET),
-                        referenceType = WarpReferenceType.fromNative(jsGetI32(out + Off.MARKER_REF_TYPE)),
+                        referenceType = jsGetI32(out + Off.MARKER_REF_TYPE),
                         referenceClipId = jsGetStr(out + Off.MARKER_REF_CLIP_ID),
                         referenceMarkerId = jsGetStr(out + Off.MARKER_REF_MARKER_ID),
                         name = jsGetStr(out + Off.MARKER_NAME)

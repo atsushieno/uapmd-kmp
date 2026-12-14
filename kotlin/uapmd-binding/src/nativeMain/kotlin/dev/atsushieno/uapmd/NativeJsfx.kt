@@ -186,9 +186,9 @@ class NativeJsfxPluginFormat internal constructor(internal val handle: uapmd_jsf
             uapmd_jsfx_format_get_default_search_path(handle, it)?.toKString() ?: ""
         }
 
-    override var duplicateListing: JsfxDuplicateListing
-        get() = JsfxDuplicateListing.fromNative(uapmd_jsfx_format_duplicate_listing(handle).toInt())
-        set(value) = uapmd_jsfx_format_set_duplicate_listing(handle, value.nativeValue.toUInt())
+    override var duplicateListing: Int
+        get() = uapmd_jsfx_format_duplicate_listing(handle).toInt()
+        set(value) = uapmd_jsfx_format_set_duplicate_listing(handle, value.toUInt())
 }
 
 /** Runs [block] with [data]'s bytes, or null for an empty array. */

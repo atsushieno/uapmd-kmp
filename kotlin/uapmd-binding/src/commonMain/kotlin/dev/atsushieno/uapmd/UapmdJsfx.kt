@@ -1,14 +1,10 @@
 package dev.atsushieno.uapmd
 
 /** `uapmd_jsfx::JsfxDuplicateListing`: which JSFX entries a plugin list presents. */
-enum class JsfxDuplicateListing(val nativeValue: Int) {
-    PreferLatestVersion(0),
-    HideExactDuplicates(1),
-    ShowAll(2);
-
-    companion object {
-        fun fromNative(v: Int) = entries.firstOrNull { it.nativeValue == v } ?: ShowAll
-    }
+object JsfxDuplicateListing {
+    const val PreferLatestVersion: Int = 0
+    const val HideExactDuplicates: Int = 1
+    const val ShowAll: Int = 2
 }
 
 /** `uapmd_jsfx::JsfxImportResult`. */
@@ -44,7 +40,7 @@ interface JsfxPluginFormat {
     /** Empty on Android, iOS and the web, which have no REAPER installation to borrow from. */
     val defaultSearchPaths: List<String>
     /** Controls only what a plugin list presents; every entry stays in the catalog. */
-    var duplicateListing: JsfxDuplicateListing
+    var duplicateListing: Int
 }
 
 /** The free functions of `uapmd-format-jsfx/uapmd-format-jsfx.hpp`. */

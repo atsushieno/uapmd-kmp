@@ -99,9 +99,9 @@ class AndroidJsfxPluginFormat internal constructor(internal val handle: Long) : 
     override val defaultSearchPaths: List<String>
         get() = JniBridge.uapmdJsfxFormatDefaultSearchPaths(handle).map { it ?: "" }
 
-    override var duplicateListing: JsfxDuplicateListing
-        get() = JsfxDuplicateListing.fromNative(JniBridge.uapmdJsfxFormatDuplicateListing(handle))
-        set(value) = JniBridge.uapmdJsfxFormatSetDuplicateListing(handle, value.nativeValue)
+    override var duplicateListing: Int
+        get() = JniBridge.uapmdJsfxFormatDuplicateListing(handle)
+        set(value) = JniBridge.uapmdJsfxFormatSetDuplicateListing(handle, value)
 }
 
 private fun importResult(values: IntArray, strings: Array<String?>) = JsfxImportResult(

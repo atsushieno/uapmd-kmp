@@ -36,8 +36,8 @@ class ParameterMetadataObserverTest {
         override fun loadPreset(presetIndex: Int) {}
         override fun saveStateSync() = byteArrayOf()
         override fun loadStateSync(data: ByteArray) {}
-        override fun requestState(ctx: StateContextType, includeUiState: Boolean, callback: (ByteArray?, String?) -> Unit) {}
-        override fun loadState(data: ByteArray, ctx: StateContextType, includeUiState: Boolean, callback: (String?) -> Unit) {}
+        override fun requestState(ctx: Int, includeUiState: Boolean, callback: (ByteArray?, String?) -> Unit) {}
+        override fun loadState(data: ByteArray, ctx: Int, includeUiState: Boolean, callback: (String?) -> Unit) {}
         override val uiCapabilities = PluginUiCapabilities(false)
         override fun createUiPresentation(request: PluginUiPresentationRequest): PluginUiPresentation? = null
     }

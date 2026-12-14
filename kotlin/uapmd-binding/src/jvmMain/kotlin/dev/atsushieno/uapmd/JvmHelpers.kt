@@ -27,7 +27,6 @@ internal fun TimelinePosition.toJvmByVal(): UapmdTimelinePosition.ByVal =
 internal fun UapmdTimelinePosition.toKotlin(): TimelinePosition =
     TimelinePosition(samples, legacy_beats)
 
-internal fun StateContextType.toJvmInt(): Int = nativeValue
 
 /** A one-shot error-only completion, kept reachable until the native side calls it. */
 internal fun errorOnceCb(callback: (String?) -> Unit): dev.atsushieno.uapmd.jna.ErrorOnlyCb {
@@ -44,7 +43,7 @@ internal fun errorOnceCb(callback: (String?) -> Unit): dev.atsushieno.uapmd.jna.
 
 internal fun dev.atsushieno.uapmd.jna.UapmdProjectDocumentEvent.toKotlin(): ProjectDocumentEvent =
     ProjectDocumentEvent(
-        kind = ProjectDocumentEventKind.fromNative(kind) ?: error("unknown project document event kind $kind"),
+        kind = kind,
         type = type ?: "",
         revision = revision.toULong(),
         previousRevision = previous_revision.toULong(),

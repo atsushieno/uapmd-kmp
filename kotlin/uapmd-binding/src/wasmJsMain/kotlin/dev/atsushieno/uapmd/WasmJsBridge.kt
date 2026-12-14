@@ -2203,7 +2203,7 @@ fun uapmdDispatchUndoCompletion(cbId: Int, resultPtr: Int) {
     val status = mod.getValue(resultPtr, "i32").toInt()
     val errorPtr = mod.getValue(resultPtr + 4, "i32").toInt()
     val error = if (errorPtr != 0) mod.utf8ToString(errorPtr) else null
-    pendingUndoCompletions.remove(cbId)?.invoke(UndoResult(UndoStatus.fromNative(status), error))
+    pendingUndoCompletions.remove(cbId)?.invoke(UndoResult(status, error))
 }
 
 @JsExport

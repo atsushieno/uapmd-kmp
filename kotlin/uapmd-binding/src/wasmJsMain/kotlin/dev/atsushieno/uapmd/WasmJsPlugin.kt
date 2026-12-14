@@ -28,9 +28,9 @@ class WasmJsPluginInstance internal constructor(
     override fun startProcessing(): Int = wasmMod.uapmdInstanceStartProcessing(handle)
     override fun stopProcessing(): Int  = wasmMod.uapmdInstanceStopProcessing(handle)
 
-    override var audioProcessingMode: AudioProcessingMode
-        get() = AudioProcessingMode.fromNative(wasmMod.uapmdInstanceGetAudioProcessingMode(handle))
-        set(value) { wasmMod.uapmdInstanceSetAudioProcessingMode(handle, value.nativeValue) }
+    override var audioProcessingMode: Int
+        get() = wasmMod.uapmdInstanceGetAudioProcessingMode(handle)
+        set(value) { wasmMod.uapmdInstanceSetAudioProcessingMode(handle, value) }
 
     override val latencyInSamples: UInt
         get() = wasmMod.uapmdInstanceLatencyInSamples(handle).toUInt()
@@ -125,17 +125,17 @@ class WasmJsPluginInstance internal constructor(
         } finally { mod.free(ptr) }
     }
 
-    override fun requestState(ctx: StateContextType, includeUiState: Boolean, callback: (ByteArray?, String?) -> Unit) {
+    override fun requestState(ctx: Int, includeUiState: Boolean, callback: (ByteArray?, String?) -> Unit) {
         val cbId = nextCallbackId()
         val fnPtr = makeCFunctionPtr(cbId, "viiii", ::uapmdDispatchRequestState)
         pendingRequestStateCallbacks[cbId] = { data, error ->
             deferRemoveCFunctionPtr(fnPtr)
             callback(data, error)
         }
-        wasmMod.uapmdInstanceRequestState(handle, ctx.nativeValue, includeUiState, 0, fnPtr)
+        wasmMod.uapmdInstanceRequestState(handle, ctx, includeUiState, 0, fnPtr)
     }
 
-    override fun loadState(data: ByteArray, ctx: StateContextType, includeUiState: Boolean, callback: (String?) -> Unit) {
+    override fun loadState(data: ByteArray, ctx: Int, includeUiState: Boolean, callback: (String?) -> Unit) {
         val mod = wasmMod
         val ptr = mod.malloc(data.size)
         try {
@@ -143,7 +143,7 @@ class WasmJsPluginInstance internal constructor(
             val cbId = nextCallbackId()
             pendingLoadStateCallbacks[cbId] = callback
             val fnPtr = makeCFunctionPtr(cbId, "vii", ::uapmdDispatchLoadState)
-            mod.uapmdInstanceLoadState(handle, ptr, data.size, ctx.nativeValue, includeUiState, 0, fnPtr)
+            mod.uapmdInstanceLoadState(handle, ptr, data.size, ctx, includeUiState, 0, fnPtr)
         } finally { mod.free(ptr) }
     }
 
@@ -180,11 +180,7 @@ class WasmJsPluginInstance internal constructor(
 
         val presentationHandle = wasmMod.malloc(16).let { reqPtr ->
             try {
-                wasmMod.setValue(reqPtr + 4, when (request.role) {
-                    PluginUiPresentationRole.COMPACT -> 0.0
-                    PluginUiPresentationRole.FULL -> 1.0
-                    PluginUiPresentationRole.AUXILIARY -> 2.0
-                }, "i32")
+                wasmMod.setValue(reqPtr + 4, request.role.toDouble(), "i32")
                 when (val host = request.host) {
                     PluginUiHost.FloatingWindow -> {
                         wasmMod.setValue(reqPtr, 0.0, "i32")
@@ -235,7 +231,7 @@ class WasmJsPluginInstance internal constructor(
     ) : PluginUiPresentation {
 
         override val host: PluginUiHost get() = request.host
-        override val role: PluginUiPresentationRole get() = request.role
+        override val role: Int get() = request.role
         override val mode: PluginUiPresentationMode get() = request.mode
         override val isVisible: Boolean get() = wasmMod.uapmdUiPresentationIsVisible(presentationHandle)
         override val canResize: Boolean get() = wasmMod.uapmdUiPresentationCanResize(presentationHandle)

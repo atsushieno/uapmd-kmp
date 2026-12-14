@@ -132,7 +132,7 @@ private fun checkBootstrap(model: AppModel, check: (String, Boolean) -> Unit) {
     // result reaching the catalog, which is the part that was broken.
     if (catalogCount == 0) {
         println("   cold cache: the fast startup scan found nothing, running a slow scan")
-        model.performPluginScanning(forceRescan = false, mode = dev.atsushieno.uapmd.ScanMode.InProcess)
+        model.performPluginScanning(forceRescan = false, request = dev.atsushieno.uapmd.PluginScanRequest.IN_PROCESS)
         var waited = 0
         while (!model.isScanning && waited < 5_000) { Thread.sleep(100); waited += 100 }
         var scanning = 0
@@ -163,7 +163,7 @@ private fun checkBootstrap(model: AppModel, check: (String, Boolean) -> Unit) {
         var maxProcessed = 0u
         model.performPluginScanning(
             forceRescan = true,
-            mode = dev.atsushieno.uapmd.ScanMode.Remote,
+            request = dev.atsushieno.uapmd.PluginScanRequest.REMOTE_PROCESS,
             remoteTimeoutSeconds = 20.0
         )
         var waited = 0

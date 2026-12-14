@@ -81,9 +81,9 @@ class AndroidAppModel internal constructor(internal val handle: Long) : AppModel
     // ── Plugin scanning ─────────────────────────────────────────────────────
 
     override fun performPluginScanning(
-        forceRescan: Boolean, mode: ScanMode, remoteTimeoutSeconds: Double, requireFastScanning: Boolean
+        forceRescan: Boolean, request: Int, remoteTimeoutSeconds: Double, requireFastScanning: Boolean
     ) = JniBridge.uapmdAppPerformPluginScanning(
-        handle, forceRescan, if (mode == ScanMode.Remote) 1 else 0, remoteTimeoutSeconds, requireFastScanning
+        handle, forceRescan, request, remoteTimeoutSeconds, requireFastScanning
     )
 
     override fun cancelPluginScanning() = JniBridge.uapmdAppCancelPluginScanning(handle)
@@ -206,8 +206,8 @@ class AndroidAppModel internal constructor(internal val handle: Long) : AppModel
         }
     )
 
-    override fun setAudioProcessingMode(instanceId: Int, mode: AudioProcessingMode): OpResult =
-        JniBridge.uapmdAppSetAudioProcessingMode(handle, instanceId, mode.nativeValue).toOpResult()
+    override fun setAudioProcessingMode(instanceId: Int, mode: Int): OpResult =
+        JniBridge.uapmdAppSetAudioProcessingMode(handle, instanceId, mode).toOpResult()
 
     override fun removePluginInstance(instanceId: Int) = JniBridge.uapmdAppRemovePluginInstance(handle, instanceId)
 
@@ -553,7 +553,7 @@ class AndroidAppModel internal constructor(internal val handle: Long) : AppModel
                 ClipMarkerData(
                     markerId = strings.getOrNull(i * 4) ?: "",
                     clipPositionOffset = offsets[i],
-                    referenceType = WarpReferenceType.fromNative(refTypes[i]),
+                    referenceType = refTypes[i],
                     referenceClipId = strings.getOrNull(i * 4 + 1) ?: "",
                     referenceMarkerId = strings.getOrNull(i * 4 + 2) ?: "",
                     name = strings.getOrNull(i * 4 + 3) ?: ""
@@ -571,7 +571,7 @@ class AndroidAppModel internal constructor(internal val handle: Long) : AppModel
                 }
             },
             DoubleArray(markers.size) { markers[it].clipPositionOffset },
-            IntArray(markers.size) { markers[it].referenceType.nativeValue }
+            IntArray(markers.size) { markers[it].referenceType }
         ).toOpResult()
 
     // ── Offline render to file ──────────────────────────────────────────────
@@ -633,13 +633,13 @@ class AndroidAppModel internal constructor(internal val handle: Long) : AppModel
             val b = i * 7
             GraphConnection(
                 id = ids[i],
-                busType = GraphBusType.fromNative(flat[b]),
+                busType = flat[b],
                 source = GraphEndpoint(
-                    GraphEndpointType.fromNative(flat[b + 1]),
+                    flat[b + 1],
                     nodeIds.getOrNull(i * 2).orEmpty(), flat[b + 2], flat[b + 3].toUInt()
                 ),
                 target = GraphEndpoint(
-                    GraphEndpointType.fromNative(flat[b + 4]),
+                    flat[b + 4],
                     nodeIds.getOrNull(i * 2 + 1).orEmpty(), flat[b + 5], flat[b + 6].toUInt()
                 )
             )
@@ -666,7 +666,7 @@ class AndroidAppModel internal constructor(internal val handle: Long) : AppModel
             val b = i * 3
             GraphAudioBus(
                 name = busStrings.getOrNull(i * 2).orEmpty(),
-                role = AudioBusRole.fromNative(busInts[b]),
+                role = busInts[b],
                 enabled = busInts[b + 1] != 0,
                 channelLayoutName = busStrings.getOrNull(i * 2 + 1).orEmpty(),
                 channelCount = busInts[b + 2].toUInt()
@@ -701,10 +701,10 @@ class AndroidAppModel internal constructor(internal val handle: Long) : AppModel
 
     override fun connectTrackGraph(trackIndex: Int, connection: GraphConnection): OpResult =
         JniBridge.uapmdAppConnectTrackGraph(
-            handle, trackIndex, connection.id, connection.busType.nativeValue,
-            connection.source.type.nativeValue, connection.source.nodeId,
+            handle, trackIndex, connection.id, connection.busType,
+            connection.source.type, connection.source.nodeId,
             connection.source.instanceId, connection.source.busIndex.toInt(),
-            connection.target.type.nativeValue, connection.target.nodeId,
+            connection.target.type, connection.target.nodeId,
             connection.target.instanceId, connection.target.busIndex.toInt()
         ).toOpResult()
 
@@ -730,7 +730,7 @@ class AndroidAppModel internal constructor(internal val handle: Long) : AppModel
                 ClipMarkerData(
                     markerId = mStr[i * 4],
                     clipPositionOffset = mNum[i],
-                    referenceType = WarpReferenceType.fromNative(mRef[i]),
+                    referenceType = mRef[i],
                     referenceClipId = mStr[i * 4 + 1],
                     referenceMarkerId = mStr[i * 4 + 2],
                     name = mStr[i * 4 + 3]
@@ -740,7 +740,7 @@ class AndroidAppModel internal constructor(internal val handle: Long) : AppModel
                 AudioWarpPointData(
                     clipPositionOffset = wNum[i * 2],
                     speedRatio = wNum[i * 2 + 1],
-                    referenceType = WarpReferenceType.fromNative(wRef[i]),
+                    referenceType = wRef[i],
                     referenceClipId = wStr[i * 2],
                     referenceMarkerId = wStr[i * 2 + 1]
                 )
@@ -760,9 +760,9 @@ class AndroidAppModel internal constructor(internal val handle: Long) : AppModel
             }
         },
         DoubleArray(markers.size) { markers[it].clipPositionOffset },
-        IntArray(markers.size) { markers[it].referenceType.nativeValue },
+        IntArray(markers.size) { markers[it].referenceType },
         DoubleArray(warps.size * 2) { i -> if (i % 2 == 0) warps[i / 2].clipPositionOffset else warps[i / 2].speedRatio },
-        IntArray(warps.size) { warps[it].referenceType.nativeValue },
+        IntArray(warps.size) { warps[it].referenceType },
         Array(warps.size * 2) { i ->
             val w = warps[i / 2]
             if (i % 2 == 0) w.referenceClipId else w.referenceMarkerId
@@ -912,8 +912,8 @@ class AndroidPianoRollSession internal constructor(private val handle: Long) : P
     override fun selectNote(index: Int, additive: Boolean, toggle: Boolean) =
         JniBridge.uapmdPianoRollSessionSelectNote(handle, index, additive, toggle)
 
-    override fun performAction(action: PianoRollAction, pasteSeconds: Double) =
-        JniBridge.uapmdPianoRollSessionPerformAction(handle, action.nativeValue, pasteSeconds)
+    override fun performAction(action: Int, pasteSeconds: Double) =
+        JniBridge.uapmdPianoRollSessionPerformAction(handle, action, pasteSeconds)
 
     override fun createNote(startSeconds: Double, durationSeconds: Double, note: Int, velocity: Float) =
         JniBridge.uapmdPianoRollSessionCreateNote(handle, startSeconds, durationSeconds, note, velocity)

@@ -48,7 +48,7 @@ class AndroidAddinManager internal constructor(
                 path = strings[3] ?: "",
                 libraryPath = strings[4] ?: "",
                 builtIn = flags[0] != 0,
-                state = AddinState.fromNative(flags[1]),
+                state = flags[1],
                 message = strings[5] ?: ""
             )
         }

@@ -12,7 +12,6 @@ internal fun readCString(block: (CPointer<ByteVar>?, ULong) -> ULong): String = 
     buf.toKString()
 }
 
-internal fun StateContextType.toNative(): Int = nativeValue
 
 internal fun uapmd_timeline_position_t.toKotlin() =
     TimelinePosition(samples, legacy_beats)

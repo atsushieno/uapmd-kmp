@@ -75,7 +75,7 @@ internal class JvmFramebufferUi(private val handle: Pointer) : FramebufferUi {
             array[index].apply {
                 modifiers = event.modifiers
                 character = event.character
-                key = event.key.ordinal
+                key = event.key
                 pressed = if (event.pressed) 1 else 0
                 write()
             }
@@ -130,7 +130,7 @@ internal class JvmFramebufferUi(private val handle: Pointer) : FramebufferUi {
         width = width,
         height = height,
         strideBytes = strideBytes,
-        format = if (format == 1) FramebufferPixelFormat.RGBA8 else FramebufferPixelFormat.BGRA8,
+        format = format,
         serial = serial
     )
 

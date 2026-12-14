@@ -108,6 +108,7 @@ fun Toolbar(
                                 AudioWorkerFault.None ->
                                     if (host.isAudioEngineEnabled) "Click to turn off the audio engine"
                                     else "Click to turn on the audio engine"
+                                else -> "Audio workers reported fault $fault. Click to restart."
                             }
                         )
                     }

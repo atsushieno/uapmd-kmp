@@ -54,7 +54,7 @@ class NativeAddinManager internal constructor(
                     path = out.path?.toKString() ?: "",
                     libraryPath = out.library_path?.toKString() ?: "",
                     builtIn = out.built_in,
-                    state = AddinState.fromNative(out.state.toInt()),
+                    state = out.state.toInt(),
                     message = out.message?.toKString() ?: ""
                 )
             }

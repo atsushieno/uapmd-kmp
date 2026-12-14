@@ -66,10 +66,10 @@ interface FramebufferUiHost {
 
 data class FramebufferSize(val width: Int, val height: Int)
 
-enum class FramebufferPixelFormat {
+object FramebufferPixelFormat {
     /** Byte order in memory: B, G, R, A. What JSFX draws, and what Skia calls BGRA_8888. */
-    BGRA8,
-    RGBA8
+    const val BGRA8: Int = 0
+    const val RGBA8: Int = 1
 }
 
 data class FramebufferFrameInfo(
@@ -77,7 +77,7 @@ data class FramebufferFrameInfo(
     val height: Int,
     /** Distance in bytes between the start of one row and the next. */
     val strideBytes: Int,
-    val format: FramebufferPixelFormat,
+    val format: Int,
     /** Increases every time the plugin draws. */
     val serial: Long
 )
@@ -98,12 +98,35 @@ object FramebufferButtons {
 }
 
 /** Keys with no character of their own; everything typable arrives as a character. */
-enum class FramebufferKey {
-    NONE,
-    BACKSPACE, TAB, ENTER, ESCAPE, SPACE, DELETE,
-    LEFT, RIGHT, UP, DOWN,
-    PAGE_UP, PAGE_DOWN, HOME, END, INSERT,
-    F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12
+object FramebufferKey {
+    const val NONE: Int = 0
+    const val BACKSPACE: Int = 1
+    const val TAB: Int = 2
+    const val ENTER: Int = 3
+    const val ESCAPE: Int = 4
+    const val SPACE: Int = 5
+    const val DELETE: Int = 6
+    const val LEFT: Int = 7
+    const val RIGHT: Int = 8
+    const val UP: Int = 9
+    const val DOWN: Int = 10
+    const val PAGE_UP: Int = 11
+    const val PAGE_DOWN: Int = 12
+    const val HOME: Int = 13
+    const val END: Int = 14
+    const val INSERT: Int = 15
+    const val F1: Int = 16
+    const val F2: Int = 17
+    const val F3: Int = 18
+    const val F4: Int = 19
+    const val F5: Int = 20
+    const val F6: Int = 21
+    const val F7: Int = 22
+    const val F8: Int = 23
+    const val F9: Int = 24
+    const val F10: Int = 25
+    const val F11: Int = 26
+    const val F12: Int = 27
 }
 
 /**
@@ -113,7 +136,7 @@ enum class FramebufferKey {
 data class FramebufferKeyEvent(
     val modifiers: Int = 0,
     val character: Int = 0,
-    val key: FramebufferKey = FramebufferKey.NONE,
+    val key: Int = FramebufferKey.NONE,
     val pressed: Boolean = true
 )
 

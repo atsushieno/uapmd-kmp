@@ -44,7 +44,7 @@ private fun checkRecoverySnapshot(model: AppModel, check: (String, Boolean) -> U
         check("no project IO at rest", !timeline.hasActiveProjectIO)
         println("plugin state revision ${model.pluginStateRevision}")
 
-        val events = Collections.synchronizedList(mutableListOf<ProjectDocumentEventKind>())
+        val events = Collections.synchronizedList(mutableListOf<Int>())
         var transactions = 0
         val listener = timeline.addProjectDocumentEventListener(object : ProjectDocumentEventListener {
             override fun transactionBegan() { transactions++ }

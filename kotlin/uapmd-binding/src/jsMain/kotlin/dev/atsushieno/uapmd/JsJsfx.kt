@@ -253,9 +253,9 @@ class JsJsfxPluginFormat internal constructor(internal val handle: Int) : JsfxPl
             jsCStr(jsMod._uapmd_jsfx_format_get_default_search_path(handle, it) as Int)
         }
 
-    override var duplicateListing: JsfxDuplicateListing
-        get() = JsfxDuplicateListing.fromNative(jsMod._uapmd_jsfx_format_duplicate_listing(handle) as Int)
-        set(value) { jsMod._uapmd_jsfx_format_set_duplicate_listing(handle, value.nativeValue) }
+    override var duplicateListing: Int
+        get() = (jsMod._uapmd_jsfx_format_duplicate_listing(handle) as Int)
+        set(value) { jsMod._uapmd_jsfx_format_set_duplicate_listing(handle, value) }
 }
 
 private fun readJsImportResult(p: Int) = JsfxImportResult(

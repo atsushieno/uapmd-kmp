@@ -26,8 +26,8 @@ class TrackGraphViewTest {
         if (buses) listOf(bus) else emptyList(), if (buses) listOf(bus) else emptyList(), 0, 0
     )
     private fun graph(vararg nodes: GraphNode) = GraphNodesResult(true, null, nodes.toList(), 1u, 1u, 1u, 1u)
-    private fun ep(type: GraphEndpointType, id: String) = GraphEndpoint(type, id, -1, 0u)
-    private fun conn(id: Long, source: GraphEndpoint, target: GraphEndpoint, busType: GraphBusType = GraphBusType.Audio) =
+    private fun ep(type: Int, id: String) = GraphEndpoint(type, id, -1, 0u)
+    private fun conn(id: Long, source: GraphEndpoint, target: GraphEndpoint, busType: Int = GraphBusType.Audio) =
         GraphConnection(id, busType, source, target)
 
     private val plugin = node("plugin:3", 3, true)

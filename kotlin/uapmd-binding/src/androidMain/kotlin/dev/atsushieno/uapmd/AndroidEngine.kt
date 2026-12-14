@@ -11,8 +11,8 @@ class AndroidAudioWorkers internal constructor(private val engine: Long) : Audio
         get() = JniBridge.uapmdEngineAudioWorkersStopOnDeadline(engine)
         set(value) = JniBridge.uapmdEngineAudioWorkersSetStopOnDeadline(engine, value)
     override fun waitForWorkers() = JniBridge.uapmdEngineAudioWorkersWait(engine)
-    override val fault: AudioWorkerFault
-        get() = AudioWorkerFault.fromNative(JniBridge.uapmdEngineAudioWorkersFault(engine))
+    override val fault: Int
+        get() = JniBridge.uapmdEngineAudioWorkersFault(engine)
     override fun resetFault() = JniBridge.uapmdEngineAudioWorkersResetFault(engine)
 }
 
@@ -62,9 +62,9 @@ class AndroidSequencerEngine internal constructor(
         JniBridge.uapmdEngineTrackOutputBusRoute(handle, trackIndex, bus.toInt())
 
     override fun trackFreezePolicy(trackIndex: Int) =
-        FreezePolicy.fromNative(JniBridge.uapmdEngineTrackFreezePolicy(handle, trackIndex))
+        JniBridge.uapmdEngineTrackFreezePolicy(handle, trackIndex)
     override fun trackFreezeState(trackIndex: Int) =
-        FreezeRuntimeState.fromNative(JniBridge.uapmdEngineTrackFreezeState(handle, trackIndex))
+        JniBridge.uapmdEngineTrackFreezeState(handle, trackIndex)
 
     // Flattened to [progress, renderedSeconds, totalSeconds, renderedFrames,
     // totalFrames], or null when the track is not rendering.
@@ -140,8 +140,8 @@ class AndroidSequencerEngine internal constructor(
         get() = JniBridge.uapmdEngineGetOfflineRendering(handle)
         set(value) { JniBridge.uapmdEngineSetOfflineRendering(handle, value) }
 
-    override fun setAudioProcessingMode(instanceId: Int, mode: AudioProcessingMode, restartProcessing: Boolean): Int =
-        JniBridge.uapmdEngineSetAudioProcessingMode(handle, instanceId, mode.nativeValue, restartProcessing)
+    override fun setAudioProcessingMode(instanceId: Int, mode: Int, restartProcessing: Boolean): Int =
+        JniBridge.uapmdEngineSetAudioProcessingMode(handle, instanceId, mode, restartProcessing)
 
     override fun setActive(active: Boolean) = JniBridge.uapmdEngineSetActive(handle, active)
     override fun setExternalPump(enabled: Boolean) = JniBridge.uapmdEngineSetExternalPump(handle, enabled)
@@ -200,7 +200,7 @@ class AndroidSequencerEngine internal constructor(
                 ClipMarkerData(
                     markerId = strings[i * 4 + 0] ?: "",
                     clipPositionOffset = offsets[i],
-                    referenceType = WarpReferenceType.fromNative(types[i]),
+                    referenceType = types[i],
                     referenceClipId = strings[i * 4 + 1] ?: "",
                     referenceMarkerId = strings[i * 4 + 2] ?: "",
                     name = strings[i * 4 + 3] ?: ""
@@ -329,7 +329,7 @@ class AndroidAudioDeviceManager internal constructor(
         if (!JniBridge.uapmdAudioDeviceMgrGetDeviceInfo(handle, index.toInt(), outInts, outName))
             return null
         return AudioDeviceInfo(
-            directions = AudioIoDirection.fromNative(outInts[0]),
+            directions = outInts[0],
             id = outInts[1],
             name = outName[0] ?: "",
             sampleRate = outInts[2].toUInt(),

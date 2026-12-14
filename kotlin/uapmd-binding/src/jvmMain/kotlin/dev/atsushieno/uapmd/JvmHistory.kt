@@ -19,7 +19,7 @@ import dev.atsushieno.uapmd.jna.TrackMutationCb
 // ─── Conversion helpers ──────────────────────────────────────────────────────
 
 internal fun UapmdUndoResult.toKotlin(): UndoResult =
-    UndoResult(UndoStatus.fromNative(status), error)
+    UndoResult(status, error)
 
 internal fun UapmdUndoState.toKotlin(): UndoState = UndoState(
     busy = busy != 0.toByte(),
@@ -39,14 +39,14 @@ internal fun UapmdUndoState.toKotlin(): UndoState = UndoState(
 
 internal fun TimeReference.toJvmByVal(): UapmdTimeReference.ByVal =
     UapmdTimeReference.ByVal().also {
-        it.type = type.nativeValue
+        it.type = type
         it.reference_id = referenceId
         it.offset = offset
     }
 
 internal fun TrackAttachOptions.toJvmByVal(): UapmdTrackAttachOptions.ByVal =
     UapmdTrackAttachOptions.ByVal().also {
-        it.id_policy = idPolicy.nativeValue
+        it.id_policy = idPolicy
         it.insertion_index = insertionIndex
         it.include_plugins = if (includePlugins) 1 else 0
         it.include_plugin_state = if (includePluginState) 1 else 0
@@ -64,7 +64,7 @@ internal fun List<ClipMarkerData>.toJvmArray(): UapmdClipMarker? {
     forEachIndexed { i, m ->
         arr[i].marker_id = m.markerId
         arr[i].clip_position_offset = m.clipPositionOffset
-        arr[i].reference_type = m.referenceType.nativeValue
+        arr[i].reference_type = m.referenceType
         arr[i].reference_clip_id = m.referenceClipId
         arr[i].reference_marker_id = m.referenceMarkerId
         arr[i].name = m.name
@@ -81,7 +81,7 @@ internal fun List<AudioWarpPointData>.toJvmArray(): UapmdAudioWarpPoint? {
     forEachIndexed { i, w ->
         arr[i].clip_position_offset = w.clipPositionOffset
         arr[i].speed_ratio = w.speedRatio
-        arr[i].reference_type = w.referenceType.nativeValue
+        arr[i].reference_type = w.referenceType
         arr[i].reference_clip_id = w.referenceClipId
         arr[i].reference_marker_id = w.referenceMarkerId
         arr[i].write()
@@ -92,7 +92,7 @@ internal fun List<AudioWarpPointData>.toJvmArray(): UapmdAudioWarpPoint? {
 internal fun UapmdClipMarker.toKotlin(): ClipMarkerData = ClipMarkerData(
     markerId = marker_id ?: "",
     clipPositionOffset = clip_position_offset,
-    referenceType = WarpReferenceType.fromNative(reference_type),
+    referenceType = reference_type,
     referenceClipId = reference_clip_id ?: "",
     referenceMarkerId = reference_marker_id ?: "",
     name = name ?: ""
@@ -148,8 +148,8 @@ class JvmCommandManager internal constructor(private val handle: Pointer) : Comm
     override fun redo(completion: ((UndoResult) -> Unit)?) =
         lib.uapmd_command_manager_redo(handle, null, completionCallback(completion))
 
-    override fun beginStep(description: String, origin: MutationOrigin, batching: StepEventBatching): UndoResult =
-        lib.uapmd_command_manager_begin_step(handle, description, origin.nativeValue, batching.nativeValue).toKotlin()
+    override fun beginStep(description: String, origin: Int, batching: Int): UndoResult =
+        lib.uapmd_command_manager_begin_step(handle, description, origin, batching).toKotlin()
 
     override fun endStep(completion: ((UndoResult) -> Unit)?) =
         lib.uapmd_command_manager_end_step(handle, null, completionCallback(completion))
@@ -157,8 +157,8 @@ class JvmCommandManager internal constructor(private val handle: Pointer) : Comm
     override fun cancelStep(completion: ((UndoResult) -> Unit)?) =
         lib.uapmd_command_manager_cancel_step(handle, null, completionCallback(completion))
 
-    override fun beginGesture(description: String, origin: MutationOrigin, batching: StepEventBatching): UndoResult =
-        lib.uapmd_command_manager_begin_gesture(handle, description, origin.nativeValue, batching.nativeValue).toKotlin()
+    override fun beginGesture(description: String, origin: Int, batching: Int): UndoResult =
+        lib.uapmd_command_manager_begin_gesture(handle, description, origin, batching).toKotlin()
 
     override fun endGesture(completion: ((UndoResult) -> Unit)?) =
         lib.uapmd_command_manager_end_gesture(handle, null, completionCallback(completion))
@@ -182,101 +182,101 @@ class JvmProjectCommands internal constructor(private val handle: Pointer) : Pro
     override val history: CommandManager
         get() = JvmCommandManager(lib.uapmd_commands_history(handle) ?: error("no command manager"))
 
-    override fun setClipEnabled(trackIndex: Int, clipId: Int, enabled: Boolean, origin: MutationOrigin) =
-        lib.uapmd_commands_set_clip_enabled(handle, trackIndex, clipId, enabled, origin.nativeValue)
+    override fun setClipEnabled(trackIndex: Int, clipId: Int, enabled: Boolean, origin: Int) =
+        lib.uapmd_commands_set_clip_enabled(handle, trackIndex, clipId, enabled, origin)
 
-    override fun setClipAnchor(trackIndex: Int, clipId: Int, anchor: TimeReference, origin: MutationOrigin) =
-        lib.uapmd_commands_set_clip_anchor(handle, trackIndex, clipId, anchor.toJvmByVal(), origin.nativeValue)
+    override fun setClipAnchor(trackIndex: Int, clipId: Int, anchor: TimeReference, origin: Int) =
+        lib.uapmd_commands_set_clip_anchor(handle, trackIndex, clipId, anchor.toJvmByVal(), origin)
 
-    override fun setClipGain(trackIndex: Int, clipId: Int, gain: Double, origin: MutationOrigin) =
-        lib.uapmd_commands_set_clip_gain(handle, trackIndex, clipId, gain, origin.nativeValue)
+    override fun setClipGain(trackIndex: Int, clipId: Int, gain: Double, origin: Int) =
+        lib.uapmd_commands_set_clip_gain(handle, trackIndex, clipId, gain, origin)
 
-    override fun setClipMuted(trackIndex: Int, clipId: Int, muted: Boolean, origin: MutationOrigin) =
-        lib.uapmd_commands_set_clip_muted(handle, trackIndex, clipId, muted, origin.nativeValue)
+    override fun setClipMuted(trackIndex: Int, clipId: Int, muted: Boolean, origin: Int) =
+        lib.uapmd_commands_set_clip_muted(handle, trackIndex, clipId, muted, origin)
 
-    override fun resizeClip(trackIndex: Int, clipId: Int, newDurationSamples: Long, origin: MutationOrigin) =
-        lib.uapmd_commands_resize_clip(handle, trackIndex, clipId, newDurationSamples, origin.nativeValue)
+    override fun resizeClip(trackIndex: Int, clipId: Int, newDurationSamples: Long, origin: Int) =
+        lib.uapmd_commands_resize_clip(handle, trackIndex, clipId, newDurationSamples, origin)
 
-    override fun trimClipStart(trackIndex: Int, clipId: Int, deltaSamples: Long, origin: MutationOrigin) =
-        lib.uapmd_commands_trim_clip_start(handle, trackIndex, clipId, deltaSamples, origin.nativeValue)
+    override fun trimClipStart(trackIndex: Int, clipId: Int, deltaSamples: Long, origin: Int) =
+        lib.uapmd_commands_trim_clip_start(handle, trackIndex, clipId, deltaSamples, origin)
 
-    override fun setClipName(trackIndex: Int, clipId: Int, name: String, origin: MutationOrigin) =
-        lib.uapmd_commands_set_clip_name(handle, trackIndex, clipId, name, origin.nativeValue)
+    override fun setClipName(trackIndex: Int, clipId: Int, name: String, origin: Int) =
+        lib.uapmd_commands_set_clip_name(handle, trackIndex, clipId, name, origin)
 
-    override fun setClipFilepath(trackIndex: Int, clipId: Int, filepath: String, origin: MutationOrigin) =
-        lib.uapmd_commands_set_clip_filepath(handle, trackIndex, clipId, filepath, origin.nativeValue)
+    override fun setClipFilepath(trackIndex: Int, clipId: Int, filepath: String, origin: Int) =
+        lib.uapmd_commands_set_clip_filepath(handle, trackIndex, clipId, filepath, origin)
 
-    override fun setClipNeedsFileSave(trackIndex: Int, clipId: Int, needsSave: Boolean, origin: MutationOrigin) =
-        lib.uapmd_commands_set_clip_needs_file_save(handle, trackIndex, clipId, needsSave, origin.nativeValue)
+    override fun setClipNeedsFileSave(trackIndex: Int, clipId: Int, needsSave: Boolean, origin: Int) =
+        lib.uapmd_commands_set_clip_needs_file_save(handle, trackIndex, clipId, needsSave, origin)
 
-    override fun setClipMarkers(trackIndex: Int, clipId: Int, markers: List<ClipMarkerData>, origin: MutationOrigin) =
-        lib.uapmd_commands_set_clip_markers(handle, trackIndex, clipId, markers.toJvmArray(), markers.size, origin.nativeValue)
+    override fun setClipMarkers(trackIndex: Int, clipId: Int, markers: List<ClipMarkerData>, origin: Int) =
+        lib.uapmd_commands_set_clip_markers(handle, trackIndex, clipId, markers.toJvmArray(), markers.size, origin)
 
-    override fun setClipAudioWarps(trackIndex: Int, clipId: Int, warps: List<AudioWarpPointData>, origin: MutationOrigin) =
-        lib.uapmd_commands_set_clip_audio_warps(handle, trackIndex, clipId, warps.toJvmArray(), warps.size, origin.nativeValue)
+    override fun setClipAudioWarps(trackIndex: Int, clipId: Int, warps: List<AudioWarpPointData>, origin: Int) =
+        lib.uapmd_commands_set_clip_audio_warps(handle, trackIndex, clipId, warps.toJvmArray(), warps.size, origin)
 
-    override fun setTrackGain(trackIndex: Int, gain: Double, origin: MutationOrigin) =
-        lib.uapmd_commands_set_track_gain(handle, trackIndex, gain, origin.nativeValue)
+    override fun setTrackGain(trackIndex: Int, gain: Double, origin: Int) =
+        lib.uapmd_commands_set_track_gain(handle, trackIndex, gain, origin)
 
-    override fun setTrackMuted(trackIndex: Int, muted: Boolean, origin: MutationOrigin) =
-        lib.uapmd_commands_set_track_muted(handle, trackIndex, muted, origin.nativeValue)
+    override fun setTrackMuted(trackIndex: Int, muted: Boolean, origin: Int) =
+        lib.uapmd_commands_set_track_muted(handle, trackIndex, muted, origin)
 
-    override fun setTrackSolo(trackIndex: Int, solo: Boolean, origin: MutationOrigin) =
-        lib.uapmd_commands_set_track_solo(handle, trackIndex, solo, origin.nativeValue)
+    override fun setTrackSolo(trackIndex: Int, solo: Boolean, origin: Int) =
+        lib.uapmd_commands_set_track_solo(handle, trackIndex, solo, origin)
 
-    override fun setTrackProperties(trackIndex: Int, properties: TrackProperties, origin: MutationOrigin) =
+    override fun setTrackProperties(trackIndex: Int, properties: TrackProperties, origin: Int) =
         lib.uapmd_commands_set_track_properties(handle, trackIndex, properties.color != null,
-            (properties.color ?: 0u).toInt(), properties.path, properties.order, origin.nativeValue)
+            (properties.color ?: 0u).toInt(), properties.path, properties.order, origin)
 
-    override fun setTrackBypassed(trackIndex: Int, bypassed: Boolean, origin: MutationOrigin) =
-        lib.uapmd_commands_set_track_bypassed(handle, trackIndex, bypassed, origin.nativeValue)
+    override fun setTrackBypassed(trackIndex: Int, bypassed: Boolean, origin: Int) =
+        lib.uapmd_commands_set_track_bypassed(handle, trackIndex, bypassed, origin)
 
-    override fun setTrackFreezePolicyEnabled(trackIndex: Int, enabled: Boolean, origin: MutationOrigin) =
-        lib.uapmd_commands_set_track_freeze_policy_enabled(handle, trackIndex, enabled, origin.nativeValue)
+    override fun setTrackFreezePolicyEnabled(trackIndex: Int, enabled: Boolean, origin: Int) =
+        lib.uapmd_commands_set_track_freeze_policy_enabled(handle, trackIndex, enabled, origin)
 
-    override fun setPluginBypassed(instanceId: Int, bypassed: Boolean, origin: MutationOrigin) =
-        lib.uapmd_commands_set_plugin_bypassed(handle, instanceId, bypassed, origin.nativeValue)
+    override fun setPluginBypassed(instanceId: Int, bypassed: Boolean, origin: Int) =
+        lib.uapmd_commands_set_plugin_bypassed(handle, instanceId, bypassed, origin)
 
-    override fun setPluginParameterValue(instanceId: Int, parameterIndex: Int, value: Double, origin: MutationOrigin) =
-        lib.uapmd_commands_set_plugin_parameter_value(handle, instanceId, parameterIndex, value, origin.nativeValue)
+    override fun setPluginParameterValue(instanceId: Int, parameterIndex: Int, value: Double, origin: Int) =
+        lib.uapmd_commands_set_plugin_parameter_value(handle, instanceId, parameterIndex, value, origin)
 
     override fun setPluginPerNoteControllerValue(
         instanceId: Int, contextType: Int, note: Int, channel: Int, group: Int, extra: Int,
-        parameterIndex: Int, value: Double, origin: MutationOrigin
+        parameterIndex: Int, value: Double, origin: Int
     ) = lib.uapmd_commands_set_plugin_per_note_controller_value(
-        handle, instanceId, contextType, note, channel, group, extra, parameterIndex, value, origin.nativeValue
+        handle, instanceId, contextType, note, channel, group, extra, parameterIndex, value, origin
     )
 
-    override fun setPluginGroup(instanceId: Int, group: UByte, origin: MutationOrigin) =
-        lib.uapmd_commands_set_plugin_group(handle, instanceId, group.toByte(), origin.nativeValue)
+    override fun setPluginGroup(instanceId: Int, group: UByte, origin: Int) =
+        lib.uapmd_commands_set_plugin_group(handle, instanceId, group.toByte(), origin)
 
-    override fun setMasterTrackMarkers(markers: List<ClipMarkerData>, origin: MutationOrigin) =
-        lib.uapmd_commands_set_master_track_markers(handle, markers.toJvmArray(), markers.size, origin.nativeValue)
+    override fun setMasterTrackMarkers(markers: List<ClipMarkerData>, origin: Int) =
+        lib.uapmd_commands_set_master_track_markers(handle, markers.toJvmArray(), markers.size, origin)
 
-    override fun addDeviceInputToTrack(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: MutationOrigin) =
+    override fun addDeviceInputToTrack(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: Int) =
         lib.uapmd_commands_add_device_input_to_track(
-            handle, trackIndex, sourceNodeId, channelIndices.toNativeIntArray(), channelIndices.size, origin.nativeValue)
+            handle, trackIndex, sourceNodeId, channelIndices.toNativeIntArray(), channelIndices.size, origin)
 
-    override fun setDeviceInputChannels(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: MutationOrigin) =
+    override fun setDeviceInputChannels(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: Int) =
         lib.uapmd_commands_set_device_input_channels(
-            handle, trackIndex, sourceNodeId, channelIndices.toNativeIntArray(), channelIndices.size, origin.nativeValue)
+            handle, trackIndex, sourceNodeId, channelIndices.toNativeIntArray(), channelIndices.size, origin)
 
-    override fun removeDeviceInputFromTrack(trackIndex: Int, sourceNodeId: Int, origin: MutationOrigin) =
-        lib.uapmd_commands_remove_device_input_from_track(handle, trackIndex, sourceNodeId, origin.nativeValue)
+    override fun removeDeviceInputFromTrack(trackIndex: Int, sourceNodeId: Int, origin: Int) =
+        lib.uapmd_commands_remove_device_input_from_track(handle, trackIndex, sourceNodeId, origin)
 
-    override fun connectTrackGraph(trackIndex: Int, connection: GraphConnection, origin: MutationOrigin) =
-        lib.uapmd_commands_connect_track_graph(handle, trackIndex, connection.toJvmStruct(), origin.nativeValue)
+    override fun connectTrackGraph(trackIndex: Int, connection: GraphConnection, origin: Int) =
+        lib.uapmd_commands_connect_track_graph(handle, trackIndex, connection.toJvmStruct(), origin)
 
-    override fun disconnectTrackGraphConnection(trackIndex: Int, connectionId: Long, origin: MutationOrigin) =
-        lib.uapmd_commands_disconnect_track_graph_connection(handle, trackIndex, connectionId, origin.nativeValue)
+    override fun disconnectTrackGraphConnection(trackIndex: Int, connectionId: Long, origin: Int) =
+        lib.uapmd_commands_disconnect_track_graph_connection(handle, trackIndex, connectionId, origin)
 
     override val lastGraphError: String
         get() = lib.uapmd_commands_last_graph_error() ?: ""
 
-    override fun replaceTrackGraphType(trackIndex: Int, graphTypeId: String, eventBufferSizeInBytes: Long, origin: MutationOrigin) =
-        lib.uapmd_commands_replace_track_graph_type(handle, trackIndex, graphTypeId, eventBufferSizeInBytes, origin.nativeValue)
+    override fun replaceTrackGraphType(trackIndex: Int, graphTypeId: String, eventBufferSizeInBytes: Long, origin: Int) =
+        lib.uapmd_commands_replace_track_graph_type(handle, trackIndex, graphTypeId, eventBufferSizeInBytes, origin)
 
-    override fun setLatencyCompensationSettings(settings: LatencyCompensationSettings, origin: MutationOrigin): Boolean {
+    override fun setLatencyCompensationSettings(settings: LatencyCompensationSettings, origin: Int): Boolean {
         // Every array the struct points at has to outlive the call, so they are
         // held in locals rather than built inline.
         val monitored = settings.monitoredTrackIndexes.toNativeMemory()
@@ -284,8 +284,8 @@ class JvmProjectCommands internal constructor(private val handle: Pointer) : Pro
         val properties = settings.implementationProperties.toNativeStringPairs()
         val native = UapmdLatencyCompensationSettings().also {
             it.implementation_id = settings.implementationId
-            it.playback_compensation_mode = settings.playbackCompensationMode.nativeValue
-            it.input_monitoring_policy = settings.inputMonitoringPolicy.nativeValue
+            it.playback_compensation_mode = settings.playbackCompensationMode
+            it.input_monitoring_policy = settings.inputMonitoringPolicy
             it.monitored_track_indexes = monitored
             it.monitored_track_count = settings.monitoredTrackIndexes.size
             it.record_armed_track_indexes = armed
@@ -293,7 +293,7 @@ class JvmProjectCommands internal constructor(private val handle: Pointer) : Pro
             it.implementation_properties = properties
             it.property_count = settings.implementationProperties.size
         }
-        return lib.uapmd_commands_set_latency_compensation_settings(handle, native, origin.nativeValue)
+        return lib.uapmd_commands_set_latency_compensation_settings(handle, native, origin)
     }
 }
 
@@ -386,7 +386,7 @@ class JvmClipFragment internal constructor(
                 muted = c.muted != 0.toByte(),
                 name = c.name ?: "",
                 filepath = c.filepath ?: "",
-                clipType = ClipType.fromNative(c.clip_type),
+                clipType = c.clip_type,
                 sourceOffsetSamples = c.source_offset_samples
             )
         }
@@ -498,44 +498,44 @@ internal class JvmTimelineHistory(private val handle: Pointer) {
         }
     }
 
-    fun removeClip(trackIndex: Int, clipId: Int, origin: MutationOrigin) =
-        lib.uapmd_tl_remove_clip_with_origin(handle, trackIndex, clipId, origin.nativeValue)
+    fun removeClip(trackIndex: Int, clipId: Int, origin: Int) =
+        lib.uapmd_tl_remove_clip_with_origin(handle, trackIndex, clipId, origin)
 
-    fun clearClipsFromTrack(trackIndex: Int, origin: MutationOrigin) =
-        lib.uapmd_tl_clear_clips_from_track(handle, trackIndex, origin.nativeValue)
+    fun clearClipsFromTrack(trackIndex: Int, origin: Int) =
+        lib.uapmd_tl_clear_clips_from_track(handle, trackIndex, origin)
 
     fun isClipEnabled(trackIndex: Int, clipId: Int) = lib.uapmd_tl_clip_enabled(handle, trackIndex, clipId)
 
     fun replaceMidiClipContent(
-        trackIndex: Int, clipId: Int, umpEvents: UIntArray, tickTimestamps: LongArray, origin: MutationOrigin
+        trackIndex: Int, clipId: Int, umpEvents: UIntArray, tickTimestamps: LongArray, origin: Int
     ): Boolean {
         val events = IntArray(umpEvents.size) { umpEvents[it].toInt() }
         return lib.uapmd_tl_replace_midi_clip_content(
             handle, trackIndex, clipId,
             events.takeIf { it.isNotEmpty() }, events.size,
             tickTimestamps.takeIf { it.isNotEmpty() }, tickTimestamps.size,
-            origin.nativeValue
+            origin
         )
     }
 
     fun replaceAudioClipContent(
         trackIndex: Int, clipId: Int, filepath: String,
         markers: List<ClipMarkerData>, warps: List<AudioWarpPointData>,
-        masterMarkers: List<ClipMarkerData>, origin: MutationOrigin
+        masterMarkers: List<ClipMarkerData>, origin: Int
     ): Boolean = lib.uapmd_tl_replace_audio_clip_content(
         handle, trackIndex, clipId, filepath,
         markers.toJvmArray(), markers.size,
         warps.toJvmArray(), warps.size,
         masterMarkers.toJvmArray(), masterMarkers.size,
-        origin.nativeValue
+        origin
     )
 
     fun captureClipFragment(trackIndex: Int, clipId: Int): ClipFragment? =
         lib.uapmd_tl_capture_clip_fragment(handle, trackIndex, clipId)?.let { JvmClipFragment(it, owned = true) }
 
-    fun attachClipFragment(trackIndex: Int, fragment: ClipFragment, idPolicy: ObjectIdPolicy): ClipAddResult {
+    fun attachClipFragment(trackIndex: Int, fragment: ClipFragment, idPolicy: Int): ClipAddResult {
         val r = lib.uapmd_tl_attach_clip_fragment(
-            handle, trackIndex, (fragment as JvmClipFragment).handle, idPolicy.nativeValue
+            handle, trackIndex, (fragment as JvmClipFragment).handle, idPolicy
         )
         return ClipAddResult(r.clip_id, r.source_node_id, r.success != 0.toByte(), r.error)
     }
@@ -568,29 +568,29 @@ internal class JvmTimelineHistory(private val handle: Pointer) {
         handle, (fragment as JvmTrackFragment).handle, options.toJvmByVal(), null, trackMutationCallback(callback)
     )
 
-    fun addEmptyTrack(origin: MutationOrigin, callback: (Int, String?) -> Unit) =
-        lib.uapmd_tl_add_empty_track(handle, origin.nativeValue, null, trackMutationCallback(callback))
+    fun addEmptyTrack(origin: Int, callback: (Int, String?) -> Unit) =
+        lib.uapmd_tl_add_empty_track(handle, origin, null, trackMutationCallback(callback))
 
-    fun removeTrack(trackIndex: Int, origin: MutationOrigin, callback: (Int, String?) -> Unit) =
-        lib.uapmd_tl_remove_track(handle, trackIndex, origin.nativeValue, null, trackMutationCallback(callback))
+    fun removeTrack(trackIndex: Int, origin: Int, callback: (Int, String?) -> Unit) =
+        lib.uapmd_tl_remove_track(handle, trackIndex, origin, null, trackMutationCallback(callback))
 
-    fun recordTrackAddition(trackIndex: Int, origin: MutationOrigin, callback: (Int, String?) -> Unit) =
-        lib.uapmd_tl_record_track_addition(handle, trackIndex, origin.nativeValue, null, trackMutationCallback(callback))
+    fun recordTrackAddition(trackIndex: Int, origin: Int, callback: (Int, String?) -> Unit) =
+        lib.uapmd_tl_record_track_addition(handle, trackIndex, origin, null, trackMutationCallback(callback))
 
-    fun setPluginState(instanceId: Int, state: ByteArray, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
+    fun setPluginState(instanceId: Int, state: ByteArray, origin: Int, completion: ((UndoResult) -> Unit)?) =
         lib.uapmd_tl_set_plugin_state(
             handle, instanceId, state.takeIf { it.isNotEmpty() }, state.size.toLong(),
-            origin.nativeValue, null, completionCallback(completion)
+            origin, null, completionCallback(completion)
         )
 
-    fun loadPluginPreset(instanceId: Int, presetIndex: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
-        lib.uapmd_tl_load_plugin_preset(handle, instanceId, presetIndex, origin.nativeValue, null, completionCallback(completion))
+    fun loadPluginPreset(instanceId: Int, presetIndex: Int, origin: Int, completion: ((UndoResult) -> Unit)?) =
+        lib.uapmd_tl_load_plugin_preset(handle, instanceId, presetIndex, origin, null, completionCallback(completion))
 
-    fun recordPluginInstanceAddition(instanceId: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
-        lib.uapmd_tl_record_plugin_instance_addition(handle, instanceId, origin.nativeValue, null, completionCallback(completion))
+    fun recordPluginInstanceAddition(instanceId: Int, origin: Int, completion: ((UndoResult) -> Unit)?) =
+        lib.uapmd_tl_record_plugin_instance_addition(handle, instanceId, origin, null, completionCallback(completion))
 
-    fun removePluginInstance(instanceId: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
-        lib.uapmd_tl_remove_plugin_instance(handle, instanceId, origin.nativeValue, null, completionCallback(completion))
+    fun removePluginInstance(instanceId: Int, origin: Int, completion: ((UndoResult) -> Unit)?) =
+        lib.uapmd_tl_remove_plugin_instance(handle, instanceId, origin, null, completionCallback(completion))
 
     val hasPendingPluginMutations: Boolean get() = lib.uapmd_tl_has_pending_plugin_mutations(handle)
 

@@ -170,7 +170,7 @@ internal fun jsDecodeBlocklistEntry(ptr: Int) = BlocklistEntry(
 )
 
 internal fun jsDecodeAudioDeviceInfo(ptr: Int) = AudioDeviceInfo(
-    directions = AudioIoDirection.fromNative(jsGetI32(ptr)),
+    directions = jsGetI32(ptr),
     id         = jsGetI32(ptr + 4),
     name       = jsGetStr(ptr + 8),
     sampleRate = jsGetU32(ptr + 12).toUInt(),

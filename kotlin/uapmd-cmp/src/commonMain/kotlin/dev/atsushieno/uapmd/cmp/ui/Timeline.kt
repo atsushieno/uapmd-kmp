@@ -1919,6 +1919,7 @@ private fun TrackLegend(
                         // Queued: policy on, render deferred until the transport
                         // is quiet. uapmd-app tints this differently from Frozen.
                         FreezeRuntimeState.Live -> if (frozen) c.rendering else tint
+                        else -> tint
                     }
                 )
             }

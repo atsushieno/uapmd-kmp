@@ -14,7 +14,7 @@ internal class MarkerArrays(markers: List<ClipMarkerData>) {
             strings[i * 4 + 2] = m.referenceMarkerId
             strings[i * 4 + 3] = m.name
             numbers[i] = m.clipPositionOffset
-            refTypes[i] = m.referenceType.nativeValue
+            refTypes[i] = m.referenceType
         }
     }
 }
@@ -30,7 +30,7 @@ internal class WarpArrays(warps: List<AudioWarpPointData>) {
             strings[i * 2 + 1] = w.referenceMarkerId
             numbers[i * 2 + 0] = w.clipPositionOffset
             numbers[i * 2 + 1] = w.speedRatio
-            refTypes[i] = w.referenceType.nativeValue
+            refTypes[i] = w.referenceType
         }
     }
 }
@@ -59,7 +59,7 @@ internal fun Array<Any>.toUndoState(): UndoState {
 internal fun Array<Any>?.toUndoResult(): UndoResult {
     if (this == null) return UndoResult(UndoStatus.Failed, "native call returned no result")
     val status = (this[0] as LongArray)[0].toInt()
-    return UndoResult(UndoStatus.fromNative(status), this.getOrNull(1) as String?)
+    return UndoResult(status, this.getOrNull(1) as String?)
 }
 
 /**
@@ -69,7 +69,7 @@ internal fun Array<Any>?.toUndoResult(): UndoResult {
 private class UndoCompletionCallback(private val completion: (UndoResult) -> Unit) {
     @Suppress("unused")
     fun invoke(statusOrdinal: Int, error: String?) =
-        completion(UndoResult(UndoStatus.fromNative(statusOrdinal), error))
+        completion(UndoResult(statusOrdinal, error))
 }
 
 private class TrackMutationCallback(private val callback: (Int, String?) -> Unit) {
@@ -96,8 +96,8 @@ class AndroidCommandManager internal constructor(private val handle: Long) : Com
     override fun undo(completion: ((UndoResult) -> Unit)?) = JniBridge.uapmdCommandManagerUndo(handle, undoCb(completion))
     override fun redo(completion: ((UndoResult) -> Unit)?) = JniBridge.uapmdCommandManagerRedo(handle, undoCb(completion))
 
-    override fun beginStep(description: String, origin: MutationOrigin, batching: StepEventBatching): UndoResult =
-        JniBridge.uapmdCommandManagerBeginStep(handle, description, origin.nativeValue, batching.nativeValue).toUndoResult()
+    override fun beginStep(description: String, origin: Int, batching: Int): UndoResult =
+        JniBridge.uapmdCommandManagerBeginStep(handle, description, origin, batching).toUndoResult()
 
     override fun endStep(completion: ((UndoResult) -> Unit)?) =
         JniBridge.uapmdCommandManagerEndStep(handle, undoCb(completion))
@@ -105,8 +105,8 @@ class AndroidCommandManager internal constructor(private val handle: Long) : Com
     override fun cancelStep(completion: ((UndoResult) -> Unit)?) =
         JniBridge.uapmdCommandManagerCancelStep(handle, undoCb(completion))
 
-    override fun beginGesture(description: String, origin: MutationOrigin, batching: StepEventBatching): UndoResult =
-        JniBridge.uapmdCommandManagerBeginGesture(handle, description, origin.nativeValue, batching.nativeValue).toUndoResult()
+    override fun beginGesture(description: String, origin: Int, batching: Int): UndoResult =
+        JniBridge.uapmdCommandManagerBeginGesture(handle, description, origin, batching).toUndoResult()
 
     override fun endGesture(completion: ((UndoResult) -> Unit)?) =
         JniBridge.uapmdCommandManagerEndGesture(handle, undoCb(completion))
@@ -127,115 +127,115 @@ class AndroidCommandManager internal constructor(private val handle: Long) : Com
 class AndroidProjectCommands internal constructor(private val handle: Long) : ProjectCommands {
     override val history: CommandManager get() = AndroidCommandManager(JniBridge.uapmdCommandsHistory(handle))
 
-    override fun setClipEnabled(trackIndex: Int, clipId: Int, enabled: Boolean, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetClipEnabled(handle, trackIndex, clipId, enabled, origin.nativeValue)
+    override fun setClipEnabled(trackIndex: Int, clipId: Int, enabled: Boolean, origin: Int) =
+        JniBridge.uapmdCommandsSetClipEnabled(handle, trackIndex, clipId, enabled, origin)
 
-    override fun setClipAnchor(trackIndex: Int, clipId: Int, anchor: TimeReference, origin: MutationOrigin) =
+    override fun setClipAnchor(trackIndex: Int, clipId: Int, anchor: TimeReference, origin: Int) =
         JniBridge.uapmdCommandsSetClipAnchor(
-            handle, trackIndex, clipId, anchor.type.nativeValue, anchor.referenceId, anchor.offset, origin.nativeValue
+            handle, trackIndex, clipId, anchor.type, anchor.referenceId, anchor.offset, origin
         )
 
-    override fun setClipGain(trackIndex: Int, clipId: Int, gain: Double, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetClipGain(handle, trackIndex, clipId, gain, origin.nativeValue)
+    override fun setClipGain(trackIndex: Int, clipId: Int, gain: Double, origin: Int) =
+        JniBridge.uapmdCommandsSetClipGain(handle, trackIndex, clipId, gain, origin)
 
-    override fun setClipMuted(trackIndex: Int, clipId: Int, muted: Boolean, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetClipMuted(handle, trackIndex, clipId, muted, origin.nativeValue)
+    override fun setClipMuted(trackIndex: Int, clipId: Int, muted: Boolean, origin: Int) =
+        JniBridge.uapmdCommandsSetClipMuted(handle, trackIndex, clipId, muted, origin)
 
-    override fun resizeClip(trackIndex: Int, clipId: Int, newDurationSamples: Long, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsResizeClip(handle, trackIndex, clipId, newDurationSamples, origin.nativeValue)
+    override fun resizeClip(trackIndex: Int, clipId: Int, newDurationSamples: Long, origin: Int) =
+        JniBridge.uapmdCommandsResizeClip(handle, trackIndex, clipId, newDurationSamples, origin)
 
-    override fun trimClipStart(trackIndex: Int, clipId: Int, deltaSamples: Long, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsTrimClipStart(handle, trackIndex, clipId, deltaSamples, origin.nativeValue)
+    override fun trimClipStart(trackIndex: Int, clipId: Int, deltaSamples: Long, origin: Int) =
+        JniBridge.uapmdCommandsTrimClipStart(handle, trackIndex, clipId, deltaSamples, origin)
 
-    override fun setClipName(trackIndex: Int, clipId: Int, name: String, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetClipName(handle, trackIndex, clipId, name, origin.nativeValue)
+    override fun setClipName(trackIndex: Int, clipId: Int, name: String, origin: Int) =
+        JniBridge.uapmdCommandsSetClipName(handle, trackIndex, clipId, name, origin)
 
-    override fun setClipFilepath(trackIndex: Int, clipId: Int, filepath: String, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetClipFilepath(handle, trackIndex, clipId, filepath, origin.nativeValue)
+    override fun setClipFilepath(trackIndex: Int, clipId: Int, filepath: String, origin: Int) =
+        JniBridge.uapmdCommandsSetClipFilepath(handle, trackIndex, clipId, filepath, origin)
 
-    override fun setClipNeedsFileSave(trackIndex: Int, clipId: Int, needsSave: Boolean, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetClipNeedsFileSave(handle, trackIndex, clipId, needsSave, origin.nativeValue)
+    override fun setClipNeedsFileSave(trackIndex: Int, clipId: Int, needsSave: Boolean, origin: Int) =
+        JniBridge.uapmdCommandsSetClipNeedsFileSave(handle, trackIndex, clipId, needsSave, origin)
 
-    override fun setClipMarkers(trackIndex: Int, clipId: Int, markers: List<ClipMarkerData>, origin: MutationOrigin): Boolean {
+    override fun setClipMarkers(trackIndex: Int, clipId: Int, markers: List<ClipMarkerData>, origin: Int): Boolean {
         val a = MarkerArrays(markers)
-        return JniBridge.uapmdCommandsSetClipMarkers(handle, trackIndex, clipId, a.strings, a.numbers, a.refTypes, origin.nativeValue)
+        return JniBridge.uapmdCommandsSetClipMarkers(handle, trackIndex, clipId, a.strings, a.numbers, a.refTypes, origin)
     }
 
-    override fun setClipAudioWarps(trackIndex: Int, clipId: Int, warps: List<AudioWarpPointData>, origin: MutationOrigin): Boolean {
+    override fun setClipAudioWarps(trackIndex: Int, clipId: Int, warps: List<AudioWarpPointData>, origin: Int): Boolean {
         val a = WarpArrays(warps)
-        return JniBridge.uapmdCommandsSetClipAudioWarps(handle, trackIndex, clipId, a.strings, a.numbers, a.refTypes, origin.nativeValue)
+        return JniBridge.uapmdCommandsSetClipAudioWarps(handle, trackIndex, clipId, a.strings, a.numbers, a.refTypes, origin)
     }
 
-    override fun setTrackGain(trackIndex: Int, gain: Double, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetTrackGain(handle, trackIndex, gain, origin.nativeValue)
+    override fun setTrackGain(trackIndex: Int, gain: Double, origin: Int) =
+        JniBridge.uapmdCommandsSetTrackGain(handle, trackIndex, gain, origin)
 
-    override fun setTrackMuted(trackIndex: Int, muted: Boolean, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetTrackMuted(handle, trackIndex, muted, origin.nativeValue)
+    override fun setTrackMuted(trackIndex: Int, muted: Boolean, origin: Int) =
+        JniBridge.uapmdCommandsSetTrackMuted(handle, trackIndex, muted, origin)
 
-    override fun setTrackSolo(trackIndex: Int, solo: Boolean, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetTrackSolo(handle, trackIndex, solo, origin.nativeValue)
+    override fun setTrackSolo(trackIndex: Int, solo: Boolean, origin: Int) =
+        JniBridge.uapmdCommandsSetTrackSolo(handle, trackIndex, solo, origin)
 
-    override fun setTrackProperties(trackIndex: Int, properties: TrackProperties, origin: MutationOrigin) =
+    override fun setTrackProperties(trackIndex: Int, properties: TrackProperties, origin: Int) =
         JniBridge.uapmdCommandsSetTrackProperties(handle, trackIndex, properties.color != null,
-            (properties.color ?: 0u).toInt(), properties.path, properties.order, origin.nativeValue)
+            (properties.color ?: 0u).toInt(), properties.path, properties.order, origin)
 
-    override fun setTrackBypassed(trackIndex: Int, bypassed: Boolean, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetTrackBypassed(handle, trackIndex, bypassed, origin.nativeValue)
+    override fun setTrackBypassed(trackIndex: Int, bypassed: Boolean, origin: Int) =
+        JniBridge.uapmdCommandsSetTrackBypassed(handle, trackIndex, bypassed, origin)
 
-    override fun setTrackFreezePolicyEnabled(trackIndex: Int, enabled: Boolean, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetTrackFreezePolicyEnabled(handle, trackIndex, enabled, origin.nativeValue)
+    override fun setTrackFreezePolicyEnabled(trackIndex: Int, enabled: Boolean, origin: Int) =
+        JniBridge.uapmdCommandsSetTrackFreezePolicyEnabled(handle, trackIndex, enabled, origin)
 
-    override fun setPluginBypassed(instanceId: Int, bypassed: Boolean, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetPluginBypassed(handle, instanceId, bypassed, origin.nativeValue)
+    override fun setPluginBypassed(instanceId: Int, bypassed: Boolean, origin: Int) =
+        JniBridge.uapmdCommandsSetPluginBypassed(handle, instanceId, bypassed, origin)
 
-    override fun setPluginParameterValue(instanceId: Int, parameterIndex: Int, value: Double, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetPluginParameterValue(handle, instanceId, parameterIndex, value, origin.nativeValue)
+    override fun setPluginParameterValue(instanceId: Int, parameterIndex: Int, value: Double, origin: Int) =
+        JniBridge.uapmdCommandsSetPluginParameterValue(handle, instanceId, parameterIndex, value, origin)
 
     override fun setPluginPerNoteControllerValue(
         instanceId: Int, contextType: Int, note: Int, channel: Int, group: Int, extra: Int,
-        parameterIndex: Int, value: Double, origin: MutationOrigin
+        parameterIndex: Int, value: Double, origin: Int
     ) = JniBridge.uapmdCommandsSetPluginPerNoteControllerValue(
-        handle, instanceId, contextType, note, channel, group, extra, parameterIndex, value, origin.nativeValue
+        handle, instanceId, contextType, note, channel, group, extra, parameterIndex, value, origin
     )
 
-    override fun setPluginGroup(instanceId: Int, group: UByte, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetPluginGroup(handle, instanceId, group.toByte(), origin.nativeValue)
+    override fun setPluginGroup(instanceId: Int, group: UByte, origin: Int) =
+        JniBridge.uapmdCommandsSetPluginGroup(handle, instanceId, group.toByte(), origin)
 
-    override fun setMasterTrackMarkers(markers: List<ClipMarkerData>, origin: MutationOrigin): Boolean {
+    override fun setMasterTrackMarkers(markers: List<ClipMarkerData>, origin: Int): Boolean {
         val a = MarkerArrays(markers)
-        return JniBridge.uapmdCommandsSetMasterTrackMarkers(handle, a.strings, a.numbers, a.refTypes, origin.nativeValue)
+        return JniBridge.uapmdCommandsSetMasterTrackMarkers(handle, a.strings, a.numbers, a.refTypes, origin)
     }
 
-    override fun addDeviceInputToTrack(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsAddDeviceInputToTrack(handle, trackIndex, sourceNodeId, channelIndices.toIntArray(), origin.nativeValue)
+    override fun addDeviceInputToTrack(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: Int) =
+        JniBridge.uapmdCommandsAddDeviceInputToTrack(handle, trackIndex, sourceNodeId, channelIndices.toIntArray(), origin)
 
-    override fun setDeviceInputChannels(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsSetDeviceInputChannels(handle, trackIndex, sourceNodeId, channelIndices.toIntArray(), origin.nativeValue)
+    override fun setDeviceInputChannels(trackIndex: Int, sourceNodeId: Int, channelIndices: List<UInt>, origin: Int) =
+        JniBridge.uapmdCommandsSetDeviceInputChannels(handle, trackIndex, sourceNodeId, channelIndices.toIntArray(), origin)
 
-    override fun removeDeviceInputFromTrack(trackIndex: Int, sourceNodeId: Int, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsRemoveDeviceInputFromTrack(handle, trackIndex, sourceNodeId, origin.nativeValue)
+    override fun removeDeviceInputFromTrack(trackIndex: Int, sourceNodeId: Int, origin: Int) =
+        JniBridge.uapmdCommandsRemoveDeviceInputFromTrack(handle, trackIndex, sourceNodeId, origin)
 
-    override fun connectTrackGraph(trackIndex: Int, connection: GraphConnection, origin: MutationOrigin) =
+    override fun connectTrackGraph(trackIndex: Int, connection: GraphConnection, origin: Int) =
         JniBridge.uapmdCommandsConnectTrackGraph(
             handle, trackIndex, connection.id,
             intArrayOf(
-                connection.busType.nativeValue,
-                connection.source.type.nativeValue, connection.source.instanceId, connection.source.busIndex.toInt(),
-                connection.target.type.nativeValue, connection.target.instanceId, connection.target.busIndex.toInt()
+                connection.busType,
+                connection.source.type, connection.source.instanceId, connection.source.busIndex.toInt(),
+                connection.target.type, connection.target.instanceId, connection.target.busIndex.toInt()
             ),
             arrayOf(connection.source.nodeId.ifEmpty { null }, connection.target.nodeId.ifEmpty { null }),
-            origin.nativeValue
+            origin
         )
 
-    override fun disconnectTrackGraphConnection(trackIndex: Int, connectionId: Long, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsDisconnectTrackGraphConnection(handle, trackIndex, connectionId, origin.nativeValue)
+    override fun disconnectTrackGraphConnection(trackIndex: Int, connectionId: Long, origin: Int) =
+        JniBridge.uapmdCommandsDisconnectTrackGraphConnection(handle, trackIndex, connectionId, origin)
 
     override val lastGraphError: String get() = JniBridge.uapmdCommandsLastGraphError()
 
-    override fun replaceTrackGraphType(trackIndex: Int, graphTypeId: String, eventBufferSizeInBytes: Long, origin: MutationOrigin) =
-        JniBridge.uapmdCommandsReplaceTrackGraphType(handle, trackIndex, graphTypeId, eventBufferSizeInBytes, origin.nativeValue)
+    override fun replaceTrackGraphType(trackIndex: Int, graphTypeId: String, eventBufferSizeInBytes: Long, origin: Int) =
+        JniBridge.uapmdCommandsReplaceTrackGraphType(handle, trackIndex, graphTypeId, eventBufferSizeInBytes, origin)
 
-    override fun setLatencyCompensationSettings(settings: LatencyCompensationSettings, origin: MutationOrigin): Boolean {
+    override fun setLatencyCompensationSettings(settings: LatencyCompensationSettings, origin: Int): Boolean {
         // {implementationId, key, value, key, value, ...}
         val strings = ArrayList<String?>(1 + settings.implementationProperties.size * 2)
         strings.add(settings.implementationId)
@@ -245,11 +245,11 @@ class AndroidProjectCommands internal constructor(private val handle: Long) : Pr
         }
         return JniBridge.uapmdCommandsSetLatencyCompensationSettings(
             handle,
-            intArrayOf(settings.playbackCompensationMode.nativeValue, settings.inputMonitoringPolicy.nativeValue),
+            intArrayOf(settings.playbackCompensationMode, settings.inputMonitoringPolicy),
             settings.monitoredTrackIndexes.toIntArray(),
             settings.recordArmedTrackIndexes.toIntArray(),
             strings.toTypedArray(),
-            origin.nativeValue
+            origin
         )
     }
 }
@@ -298,7 +298,7 @@ class AndroidClipFragment internal constructor(
                 muted = n[5] != 0.0,
                 name = strings[0] ?: "",
                 filepath = strings[1] ?: "",
-                clipType = ClipType.fromNative(n[6].toInt()),
+                clipType = n[6].toInt(),
                 sourceOffsetSamples = n[7].toLong()
             )
         }
@@ -370,27 +370,27 @@ internal class AndroidTimelineHistory(private val handle: Long) {
         }
     }
 
-    fun removeClip(trackIndex: Int, clipId: Int, origin: MutationOrigin) =
-        JniBridge.uapmdTlRemoveClipWithOrigin(handle, trackIndex, clipId, origin.nativeValue)
+    fun removeClip(trackIndex: Int, clipId: Int, origin: Int) =
+        JniBridge.uapmdTlRemoveClipWithOrigin(handle, trackIndex, clipId, origin)
 
-    fun clearClipsFromTrack(trackIndex: Int, origin: MutationOrigin) =
-        JniBridge.uapmdTlClearClipsFromTrack(handle, trackIndex, origin.nativeValue)
+    fun clearClipsFromTrack(trackIndex: Int, origin: Int) =
+        JniBridge.uapmdTlClearClipsFromTrack(handle, trackIndex, origin)
 
     fun isClipEnabled(trackIndex: Int, clipId: Int) = JniBridge.uapmdTlClipEnabled(handle, trackIndex, clipId)
 
     fun replaceMidiClipContent(
-        trackIndex: Int, clipId: Int, umpEvents: UIntArray, tickTimestamps: LongArray, origin: MutationOrigin
+        trackIndex: Int, clipId: Int, umpEvents: UIntArray, tickTimestamps: LongArray, origin: Int
     ) = JniBridge.uapmdTlReplaceMidiClipContent(
         handle, trackIndex, clipId,
         IntArray(umpEvents.size) { umpEvents[it].toInt() }.takeIf { it.isNotEmpty() },
         tickTimestamps.takeIf { it.isNotEmpty() },
-        origin.nativeValue
+        origin
     )
 
     fun replaceAudioClipContent(
         trackIndex: Int, clipId: Int, filepath: String,
         markers: List<ClipMarkerData>, warps: List<AudioWarpPointData>,
-        masterMarkers: List<ClipMarkerData>, origin: MutationOrigin
+        masterMarkers: List<ClipMarkerData>, origin: Int
     ): Boolean {
         val m = MarkerArrays(markers)
         val w = WarpArrays(warps)
@@ -400,7 +400,7 @@ internal class AndroidTimelineHistory(private val handle: Long) {
             m.strings, m.numbers, m.refTypes,
             w.strings, w.numbers, w.refTypes,
             mm.strings, mm.numbers, mm.refTypes,
-            origin.nativeValue
+            origin
         )
     }
 
@@ -408,10 +408,10 @@ internal class AndroidTimelineHistory(private val handle: Long) {
         JniBridge.uapmdTlCaptureClipFragment(handle, trackIndex, clipId)
             .takeIf { it != 0L }?.let { AndroidClipFragment(it, owned = true) }
 
-    fun attachClipFragment(trackIndex: Int, fragment: ClipFragment, idPolicy: ObjectIdPolicy): ClipAddResult {
+    fun attachClipFragment(trackIndex: Int, fragment: ClipFragment, idPolicy: Int): ClipAddResult {
         val strings = arrayOfNulls<String>(1)
         val r = JniBridge.uapmdTlAttachClipFragment(
-            handle, trackIndex, (fragment as AndroidClipFragment).handle, idPolicy.nativeValue, strings
+            handle, trackIndex, (fragment as AndroidClipFragment).handle, idPolicy, strings
         )
         return ClipAddResult(r[0], r[1], r[2] != 0, strings[0])
     }
@@ -430,31 +430,31 @@ internal class AndroidTimelineHistory(private val handle: Long) {
     fun attachTrackFragment(fragment: TrackFragment, options: TrackAttachOptions, callback: (Int, String?) -> Unit) =
         JniBridge.uapmdTlAttachTrackFragment(
             handle, (fragment as AndroidTrackFragment).handle,
-            options.idPolicy.nativeValue, options.insertionIndex,
+            options.idPolicy, options.insertionIndex,
             options.includePlugins, options.includePluginState, options.includeClips,
             TrackMutationCallback(callback)
         )
 
-    fun addEmptyTrack(origin: MutationOrigin, callback: (Int, String?) -> Unit) =
-        JniBridge.uapmdTlAddEmptyTrackUndoable(handle, origin.nativeValue, TrackMutationCallback(callback))
+    fun addEmptyTrack(origin: Int, callback: (Int, String?) -> Unit) =
+        JniBridge.uapmdTlAddEmptyTrackUndoable(handle, origin, TrackMutationCallback(callback))
 
-    fun removeTrack(trackIndex: Int, origin: MutationOrigin, callback: (Int, String?) -> Unit) =
-        JniBridge.uapmdTlRemoveTrackUndoable(handle, trackIndex, origin.nativeValue, TrackMutationCallback(callback))
+    fun removeTrack(trackIndex: Int, origin: Int, callback: (Int, String?) -> Unit) =
+        JniBridge.uapmdTlRemoveTrackUndoable(handle, trackIndex, origin, TrackMutationCallback(callback))
 
-    fun recordTrackAddition(trackIndex: Int, origin: MutationOrigin, callback: (Int, String?) -> Unit) =
-        JniBridge.uapmdTlRecordTrackAddition(handle, trackIndex, origin.nativeValue, TrackMutationCallback(callback))
+    fun recordTrackAddition(trackIndex: Int, origin: Int, callback: (Int, String?) -> Unit) =
+        JniBridge.uapmdTlRecordTrackAddition(handle, trackIndex, origin, TrackMutationCallback(callback))
 
-    fun setPluginState(instanceId: Int, state: ByteArray, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
-        JniBridge.uapmdTlSetPluginState(handle, instanceId, state.takeIf { it.isNotEmpty() }, origin.nativeValue, undoCb(completion))
+    fun setPluginState(instanceId: Int, state: ByteArray, origin: Int, completion: ((UndoResult) -> Unit)?) =
+        JniBridge.uapmdTlSetPluginState(handle, instanceId, state.takeIf { it.isNotEmpty() }, origin, undoCb(completion))
 
-    fun loadPluginPreset(instanceId: Int, presetIndex: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
-        JniBridge.uapmdTlLoadPluginPreset(handle, instanceId, presetIndex, origin.nativeValue, undoCb(completion))
+    fun loadPluginPreset(instanceId: Int, presetIndex: Int, origin: Int, completion: ((UndoResult) -> Unit)?) =
+        JniBridge.uapmdTlLoadPluginPreset(handle, instanceId, presetIndex, origin, undoCb(completion))
 
-    fun recordPluginInstanceAddition(instanceId: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
-        JniBridge.uapmdTlRecordPluginInstanceAddition(handle, instanceId, origin.nativeValue, undoCb(completion))
+    fun recordPluginInstanceAddition(instanceId: Int, origin: Int, completion: ((UndoResult) -> Unit)?) =
+        JniBridge.uapmdTlRecordPluginInstanceAddition(handle, instanceId, origin, undoCb(completion))
 
-    fun removePluginInstance(instanceId: Int, origin: MutationOrigin, completion: ((UndoResult) -> Unit)?) =
-        JniBridge.uapmdTlRemovePluginInstanceUndoable(handle, instanceId, origin.nativeValue, undoCb(completion))
+    fun removePluginInstance(instanceId: Int, origin: Int, completion: ((UndoResult) -> Unit)?) =
+        JniBridge.uapmdTlRemovePluginInstanceUndoable(handle, instanceId, origin, undoCb(completion))
 
     val hasPendingPluginMutations: Boolean get() = JniBridge.uapmdTlHasPendingPluginMutations(handle)
 }

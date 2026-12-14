@@ -193,8 +193,8 @@ class JsPluginInstancing internal constructor(
     private val handle: Int
 ) : PluginInstancing {
 
-    override val state: InstancingState
-        get() = InstancingState.fromNative(jsMod._uapmd_instancing_state(handle) as Int)
+    override val state: Int
+        get() = (jsMod._uapmd_instancing_state(handle) as Int)
 
     override fun makeAlive(callback: (String?) -> Unit) {
         val fnPtr = makeJsErrorCallback(callback)

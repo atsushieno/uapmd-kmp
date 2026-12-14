@@ -37,9 +37,9 @@ class NativePluginInstance internal constructor(
     override fun startProcessing(): Int = uapmd_instance_start_processing(handle)
     override fun stopProcessing(): Int = uapmd_instance_stop_processing(handle)
 
-    override var audioProcessingMode: AudioProcessingMode
-        get() = AudioProcessingMode.fromNative(uapmd_instance_get_audio_processing_mode(handle).toInt())
-        set(value) { uapmd_instance_set_audio_processing_mode(handle, value.nativeValue.toUInt()) }
+    override var audioProcessingMode: Int
+        get() = uapmd_instance_get_audio_processing_mode(handle).toInt()
+        set(value) { uapmd_instance_set_audio_processing_mode(handle, value.toUInt()) }
 
     override val latencyInSamples: UInt get() = uapmd_instance_latency_in_samples(handle)
     override val tailLengthInSeconds: Double get() = uapmd_instance_tail_length_in_seconds(handle)
@@ -120,13 +120,13 @@ class NativePluginInstance internal constructor(
     }
 
     override fun requestState(
-        ctx: StateContextType,
+        ctx: Int,
         includeUiState: Boolean,
         callback: (ByteArray?, String?) -> Unit
     ) {
         val ref = StableRef.create(callback)
         uapmd_instance_request_state(
-            handle, ctx.toNative().toUInt(), includeUiState, ref.asCPointer(),
+            handle, ctx.toUInt(), includeUiState, ref.asCPointer(),
             staticCFunction { state, stateSize, error, userData ->
                 if (userData == null) return@staticCFunction
                 val cb = userData.asStableRef<(ByteArray?, String?) -> Unit>()
@@ -141,7 +141,7 @@ class NativePluginInstance internal constructor(
 
     override fun loadState(
         data: ByteArray,
-        ctx: StateContextType,
+        ctx: Int,
         includeUiState: Boolean,
         callback: (String?) -> Unit
     ) {
@@ -151,7 +151,7 @@ class NativePluginInstance internal constructor(
         data.usePinned { pinned ->
             uapmd_instance_load_state(
                 handle, pinned.addressOf(0).reinterpret(), data.size.toULong(),
-                ctx.toNative().toUInt(), includeUiState, ref.asCPointer(),
+                ctx.toUInt(), includeUiState, ref.asCPointer(),
                 staticCFunction { error, userData ->
                     if (userData == null) return@staticCFunction
                     val cb = userData.asStableRef<(String?) -> Unit>()
@@ -205,11 +205,7 @@ class NativePluginInstance internal constructor(
                     nativeRequest.web_container_id = host.containerId.cstr.ptr
                 }
             }
-            nativeRequest.role = when (request.role) {
-                PluginUiPresentationRole.COMPACT -> 0u
-                PluginUiPresentationRole.FULL -> 1u
-                PluginUiPresentationRole.AUXILIARY -> 2u
-            }
+            nativeRequest.role = request.role.toUInt()
             uapmd_instance_create_ui_presentation(handle, nativeRequest.ptr, resizeHandlerRef?.asCPointer(), callback)
         }
         if (presentationHandle == null) {
@@ -234,7 +230,7 @@ class NativePluginInstance internal constructor(
     ) : PluginUiPresentation {
 
         override val host: PluginUiHost get() = request.host
-        override val role: PluginUiPresentationRole get() = request.role
+        override val role: Int get() = request.role
         override val mode: PluginUiPresentationMode get() = request.mode
         override val isVisible: Boolean get() = uapmd_ui_presentation_is_visible(presentationHandle)
         override val canResize: Boolean get() = uapmd_ui_presentation_can_resize(presentationHandle)

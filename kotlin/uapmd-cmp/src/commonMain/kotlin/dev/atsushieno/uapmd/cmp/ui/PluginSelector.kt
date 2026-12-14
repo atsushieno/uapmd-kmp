@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.atsushieno.uapmd.CatalogEntry
 import dev.atsushieno.uapmd.PluginInstanceConfig
-import dev.atsushieno.uapmd.ScanMode
+import dev.atsushieno.uapmd.PluginScanRequest
 import dev.atsushieno.uapmd.cmp.UapmdHost
 import dev.atsushieno.uapmd.cmp.platformNeedsAudioEngineForScan
 import dev.atsushieno.uapmd.cmp.platformSupportsRemoteScanner
@@ -99,7 +99,7 @@ fun PluginSelector(host: UapmdHost, onInstantiated: () -> Unit = {}) {
                 if (host.isScanning) host.cancelScan()
                 else host.scanPlugins(
                     forceRescan = forceRescan,
-                    mode = if (remoteScanner) ScanMode.Remote else ScanMode.InProcess,
+                    mode = if (remoteScanner) PluginScanRequest.REMOTE_PROCESS else PluginScanRequest.IN_PROCESS,
                     remoteTimeoutSeconds = remoteTimeoutSeconds.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 20.0
                 )
             }) { Text(if (host.isScanning) "Cancel" else "Scan Plugins") }

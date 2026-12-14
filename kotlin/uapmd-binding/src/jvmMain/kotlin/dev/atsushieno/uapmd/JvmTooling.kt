@@ -143,8 +143,8 @@ class JvmPluginInstancing internal constructor(
     private val handle: Pointer
 ) : PluginInstancing {
 
-    override val state: InstancingState
-        get() = InstancingState.fromNative(lib.uapmd_instancing_state(handle))
+    override val state: Int
+        get() = lib.uapmd_instancing_state(handle)
 
     override fun makeAlive(callback: (error: String?) -> Unit) {
         val cb = object : InstancingCb {

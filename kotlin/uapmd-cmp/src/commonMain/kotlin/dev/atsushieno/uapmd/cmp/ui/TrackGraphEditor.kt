@@ -38,9 +38,9 @@ private const val GraphOutputKey = "graph:output"
  */
 internal data class TrackGraphPin(
     val nodeId: String,
-    val endpointType: GraphEndpointType,
+    val endpointType: Int,
     val instanceId: Int,
-    val busType: GraphBusType,
+    val busType: Int,
     val isInput: Boolean,
     val busIndex: UInt
 ) {
@@ -97,7 +97,7 @@ internal fun buildTrackGraphView(
 
     fun pinsFor(
         nodeKey: String,
-        endpointType: GraphEndpointType,
+        endpointType: Int,
         instanceId: Int,
         audioCount: UInt,
         eventCount: UInt,
@@ -105,7 +105,7 @@ internal fun buildTrackGraphView(
         isEditable: Boolean = true
     ): List<GraphPin> {
         val out = mutableListOf<GraphPin>()
-        fun pin(busType: GraphBusType, bus: Int) =
+        fun pin(busType: Int, bus: Int) =
             pinId(TrackGraphPin(nodeKey, endpointType, instanceId, busType, isInput, bus.toUInt()), isEditable)
         // Event pins first on the input side, last on the output side: the order
         // uapmd-app draws them in (PluginGraphEditor.cpp:353-415).

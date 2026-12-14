@@ -34,16 +34,24 @@ interface JsRuntime : AutoCloseable {
     }
 }
 
-enum class McpMode { Server, Client }
+object McpMode {
+    const val Server: Int = 0
+    const val Client: Int = 1
+}
 
-enum class McpState { Idle, Connecting, Connected, Error }
+object McpState {
+    const val Idle: Int = 0
+    const val Connecting: Int = 1
+    const val Connected: Int = 2
+    const val Error: Int = 3
+}
 
 interface McpServer : AutoCloseable {
     fun start()
     fun stop()
 
-    val mode: McpMode
-    val connectionState: McpState
+    val mode: Int
+    val connectionState: Int
     /** Server mode only. */
     val port: Int
     val statusMessage: String

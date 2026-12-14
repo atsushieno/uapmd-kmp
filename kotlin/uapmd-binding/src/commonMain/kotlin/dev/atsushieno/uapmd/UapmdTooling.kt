@@ -75,6 +75,6 @@ interface FormatManager : AutoCloseable {
  * Created per (format, pluginId) pair via [createPluginInstancing].
  */
 interface PluginInstancing : AutoCloseable {
-    val state: InstancingState
+    val state: Int
     fun makeAlive(callback: (error: String?) -> Unit)
 }

@@ -36,9 +36,9 @@ class WasmJsAppModel internal constructor(internal val handle: Int) : AppModel {
     // ── Plugin scanning ─────────────────────────────────────────────────────
 
     override fun performPluginScanning(
-        forceRescan: Boolean, mode: ScanMode, remoteTimeoutSeconds: Double, requireFastScanning: Boolean
+        forceRescan: Boolean, request: Int, remoteTimeoutSeconds: Double, requireFastScanning: Boolean
     ) = wasmMod.uapmdAppPerformPluginScanning(
-        handle, forceRescan, if (mode == ScanMode.Remote) 1 else 0, remoteTimeoutSeconds, requireFastScanning
+        handle, forceRescan, request, remoteTimeoutSeconds, requireFastScanning
     )
 
     override fun cancelPluginScanning() = wasmMod.uapmdAppCancelPluginScanning(handle)
@@ -212,9 +212,9 @@ class WasmJsAppModel internal constructor(internal val handle: Int) : AppModel {
         }
     }
 
-    override fun setAudioProcessingMode(instanceId: Int, mode: AudioProcessingMode): OpResult =
+    override fun setAudioProcessingMode(instanceId: Int, mode: Int): OpResult =
         withWasmStruct(8) { out ->                 // sizeof uapmd_op_result_t
-            wasmMod.uapmdAppSetAudioProcessingMode(out, handle, instanceId, mode.nativeValue)
+            wasmMod.uapmdAppSetAudioProcessingMode(out, handle, instanceId, mode)
             readOpResult(out)
         }
 
@@ -713,7 +713,7 @@ class WasmJsAppModel internal constructor(internal val handle: Int) : AppModel {
                 val b = buf + i * ClipMarkerSize
                 mod.setValue(b, cstr(m.markerId).toDouble(), "i32")
                 mod.setValue(b + 8, m.clipPositionOffset, "double")
-                mod.setValue(b + 16, m.referenceType.nativeValue.toDouble(), "i32")
+                mod.setValue(b + 16, m.referenceType.toDouble(), "i32")
                 mod.setValue(b + 20, cstr(m.referenceClipId).toDouble(), "i32")
                 mod.setValue(b + 24, cstr(m.referenceMarkerId).toDouble(), "i32")
                 mod.setValue(b + 28, cstr(m.name).toDouble(), "i32")
@@ -804,7 +804,7 @@ class WasmJsAppModel internal constructor(internal val handle: Int) : AppModel {
                 val base = ptr + i * GraphConnectionSize
                 GraphConnection(
                     id = wasmReadI64(mod, base).toLong(),
-                    busType = GraphBusType.fromNative(mod.getValue(base + 8, "i32").toInt()),
+                    busType = mod.getValue(base + 8, "i32").toInt(),
                     source = readEndpoint(base + 12),
                     target = readEndpoint(base + 12 + GraphEndpointSize)
                 )
@@ -828,7 +828,7 @@ class WasmJsAppModel internal constructor(internal val handle: Int) : AppModel {
                 val base = busPtr + i * GraphAudioBusSize
                 GraphAudioBus(
                     name = wasmStrAt(base),
-                    role = AudioBusRole.fromNative(mod.getValue(base + 4, "i32").toInt()),
+                    role = mod.getValue(base + 4, "i32").toInt(),
                     enabled = mod.getValue(base + 8, "i8").toInt() != 0,
                     channelLayoutName = wasmStrAt(base + 12),
                     channelCount = mod.getValue(base + 16, "i32").toInt().toUInt()
@@ -871,7 +871,7 @@ class WasmJsAppModel internal constructor(internal val handle: Int) : AppModel {
         val c = mod.malloc(GraphConnectionSize)
         return try {
             wasmWriteI64(mod, c, connection.id.toString())
-            mod.setValue(c + 8, connection.busType.nativeValue.toDouble(), "i32")
+            mod.setValue(c + 8, connection.busType.toDouble(), "i32")
             withTwoCStringsKt(connection.source.nodeId, connection.target.nodeId) { src, tgt ->
                 writeEndpoint(c + 12, connection.source, src)
                 writeEndpoint(c + 12 + GraphEndpointSize, connection.target, tgt)
@@ -911,7 +911,7 @@ class WasmJsAppModel internal constructor(internal val handle: Int) : AppModel {
                         ClipMarkerData(
                             markerId = wasmStrAt(b),
                             clipPositionOffset = mod.getValue(b + 8, "double"),
-                            referenceType = WarpReferenceType.fromNative(mod.getValue(b + 16, "i32").toInt()),
+                            referenceType = mod.getValue(b + 16, "i32").toInt(),
                             referenceClipId = wasmStrAt(b + 20),
                             referenceMarkerId = wasmStrAt(b + 24),
                             name = wasmStrAt(b + 28)
@@ -922,7 +922,7 @@ class WasmJsAppModel internal constructor(internal val handle: Int) : AppModel {
                         AudioWarpPointData(
                             clipPositionOffset = mod.getValue(b, "double"),
                             speedRatio = mod.getValue(b + 8, "double"),
-                            referenceType = WarpReferenceType.fromNative(mod.getValue(b + 16, "i32").toInt()),
+                            referenceType = mod.getValue(b + 16, "i32").toInt(),
                             referenceClipId = wasmStrAt(b + 20),
                             referenceMarkerId = wasmStrAt(b + 24)
                         )
@@ -949,7 +949,7 @@ class WasmJsAppModel internal constructor(internal val handle: Int) : AppModel {
             val b = mBuf + i * ClipMarkerSize
             mod.setValue(b, cstr(m.markerId).toDouble(), "i32")
             mod.setValue(b + 8, m.clipPositionOffset, "double")
-            mod.setValue(b + 16, m.referenceType.nativeValue.toDouble(), "i32")
+            mod.setValue(b + 16, m.referenceType.toDouble(), "i32")
             mod.setValue(b + 20, cstr(m.referenceClipId).toDouble(), "i32")
             mod.setValue(b + 24, cstr(m.referenceMarkerId).toDouble(), "i32")
             mod.setValue(b + 28, cstr(m.name).toDouble(), "i32")
@@ -959,7 +959,7 @@ class WasmJsAppModel internal constructor(internal val handle: Int) : AppModel {
             val b = wBuf + i * WarpPointSize
             mod.setValue(b, w.clipPositionOffset, "double")
             mod.setValue(b + 8, w.speedRatio, "double")
-            mod.setValue(b + 16, w.referenceType.nativeValue.toDouble(), "i32")
+            mod.setValue(b + 16, w.referenceType.toDouble(), "i32")
             mod.setValue(b + 20, cstr(w.referenceClipId).toDouble(), "i32")
             mod.setValue(b + 24, cstr(w.referenceMarkerId).toDouble(), "i32")
         }
@@ -998,7 +998,7 @@ private fun wasmReadClipAddResult(ptr: Int): ClipAddResult {
 private fun wasmReadClipMarker(b: Int) = ClipMarkerData(
     markerId = wasmStrAt(b),
     clipPositionOffset = wasmMod.getValue(b + 8, "double"),
-    referenceType = WarpReferenceType.fromNative(wasmMod.getValue(b + 16, "i32").toInt()),
+    referenceType = wasmMod.getValue(b + 16, "i32").toInt(),
     referenceClipId = wasmStrAt(b + 20),
     referenceMarkerId = wasmStrAt(b + 24),
     name = wasmStrAt(b + 28)
@@ -1078,7 +1078,7 @@ private const val WarpPointSize = 32
 private fun readEndpoint(ptr: Int): GraphEndpoint {
     val mod = wasmMod
     return GraphEndpoint(
-        GraphEndpointType.fromNative(mod.getValue(ptr, "i32").toInt()),
+        mod.getValue(ptr, "i32").toInt(),
         wasmStrAt(ptr + 4),
         mod.getValue(ptr + 8, "i32").toInt(),
         mod.getValue(ptr + 12, "i32").toInt().toUInt()
@@ -1088,7 +1088,7 @@ private fun readEndpoint(ptr: Int): GraphEndpoint {
 /** [nodeIdPtr] must stay alive for as long as the struct is passed to native code. */
 private fun writeEndpoint(ptr: Int, e: GraphEndpoint, nodeIdPtr: Int) {
     val mod = wasmMod
-    mod.setValue(ptr, e.type.nativeValue.toDouble(), "i32")
+    mod.setValue(ptr, e.type.toDouble(), "i32")
     mod.setValue(ptr + 4, nodeIdPtr.toDouble(), "i32")
     mod.setValue(ptr + 8, e.instanceId.toDouble(), "i32")
     mod.setValue(ptr + 12, e.busIndex.toInt().toDouble(), "i32")
@@ -1267,8 +1267,8 @@ class WasmJsPianoRollSession internal constructor(private val handle: Int) : Pia
     override fun selectNote(index: Int, additive: Boolean, toggle: Boolean) =
         wasmMod.uapmdPianoRollSessionSelectNote(handle, index, additive, toggle)
 
-    override fun performAction(action: PianoRollAction, pasteSeconds: Double) =
-        wasmMod.uapmdPianoRollSessionPerformAction(handle, action.nativeValue, pasteSeconds)
+    override fun performAction(action: Int, pasteSeconds: Double) =
+        wasmMod.uapmdPianoRollSessionPerformAction(handle, action, pasteSeconds)
 
     override fun createNote(startSeconds: Double, durationSeconds: Double, note: Int, velocity: Float) =
         wasmMod.uapmdPianoRollSessionCreateNote(handle, startSeconds, durationSeconds, note, velocity)
