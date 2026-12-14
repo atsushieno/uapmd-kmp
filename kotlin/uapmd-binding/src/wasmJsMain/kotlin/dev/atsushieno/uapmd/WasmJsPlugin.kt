@@ -557,6 +557,21 @@ class WasmJsPluginGraph internal constructor(
     override val mainOutputTailLengthInSeconds: Double
         get() = wasmMod.uapmdGraphMainOutputTailLengthInSeconds(handle)
 
+    // uapmd_graph_output_processing_t on wasm32: count @0, ids @4, passthrough @8, sizeof 12.
+    override fun outputProcessing(): GraphOutputProcessing? = withWasmStruct(12) { out ->
+        val mod = wasmMod
+        if (mod.uapmdGraphOutputProcessing(handle, out) == 0) return@withWasmStruct null
+        val count = mod.getValue(out, "i32").toInt()
+        val ids = mod.getValue(out + 4, "i32").toInt()
+        GraphOutputProcessing(
+            List(count) { i ->
+                val p = mod.getValue(ids + i * 4, "i32").toInt()
+                if (p != 0) mod.utf8ToString(p) else ""
+            },
+            mod.getValue(out + 8, "i8").toInt() != 0
+        )
+    }
+
     override fun close() {
         wasmMod.uapmdGraphDestroy(handle)
     }

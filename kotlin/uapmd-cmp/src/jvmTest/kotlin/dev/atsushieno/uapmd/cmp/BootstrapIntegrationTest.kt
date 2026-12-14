@@ -698,6 +698,17 @@ private fun checkBootstrap(model: AppModel, check: (String, Boolean) -> Unit) {
     check("graph reports its own bus counts", graphNodes.graphAudioOutputBusCount > 0u)
     check("every graph node has an identity", graphNodes.nodes.all { it.nodeId.isNotEmpty() })
 
+    // GraphOutputProcessingExtension (uapmd 0e89a09d): the editor DAG names the fixed chain
+    // (the track volume) after its editable routes. Not closed: the track owns the graph.
+    val outputProcessing = model.sequencer.engine.getTrack(0u).graph.outputProcessing()
+    println("   output processing: ${outputProcessing?.audioNodeIds} passthrough=${outputProcessing?.implicitAudioPassthrough}")
+    check("the editor graph reports its output processing", !graphOk || outputProcessing != null)
+    check("the output chain is not empty", outputProcessing?.audioNodeIds?.isNotEmpty() == true)
+    check(
+        "every output chain node is a node the graph reports",
+        outputProcessing?.audioNodeIds?.all { id -> graphNodes.nodes.any { it.nodeId == id } } == true
+    )
+
     // The bug this API exists to fix: an endpoint's node id, not its instance id,
     // is what identifies it. instance_id is -1 for both graph endpoints, so keying
     // pins by it collapses Graph Input and Graph Output onto each other.

@@ -461,6 +461,17 @@ class NativePluginGraph internal constructor(
     override val mainOutputLatencyInSamples: UInt get() = uapmd_graph_main_output_latency_in_samples(handle)
     override val mainOutputTailLengthInSeconds: Double get() = uapmd_graph_main_output_tail_length_in_seconds(handle)
 
+    override fun outputProcessing(): GraphOutputProcessing? = memScoped {
+        val out = alloc<uapmd_graph_output_processing_t>()
+        if (!uapmd_graph_output_processing(handle, out.ptr))
+            return@memScoped null
+        val ids = out.audio_node_ids
+        GraphOutputProcessing(
+            List(out.audio_node_id_count.toInt()) { i -> ids?.get(i)?.toKString().orEmpty() },
+            out.implicit_audio_passthrough
+        )
+    }
+
     override fun close() {
         uapmd_graph_destroy(handle)
     }

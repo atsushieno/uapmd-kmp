@@ -108,8 +108,7 @@ internal class JvmFramebufferUi(private val handle: Pointer) : FramebufferUi {
         }
         cursorCallback = object : FbuiCursorCb {
             override fun invoke(cursor: Int, userData: Pointer?) {
-                val shapes = FramebufferCursor.entries
-                host.setCursor(shapes.getOrElse(cursor) { FramebufferCursor.ARROW })
+                host.setCursor(cursor)
             }
         }
         droppedFileCallback = object : FbuiDroppedFileCb {

@@ -189,6 +189,8 @@ fun NodeGraphEditor(
     links: List<GraphLink>,
     initialNodePositions: Map<Int, Offset> = emptyMap(),
     modifier: Modifier = Modifier,
+    /** Node ids laid out in one row, in this order, between the middle column and the sinks. */
+    chain: List<Int> = emptyList(),
     onLinkCreated: (sourcePinId: Int, targetPinId: Int) -> Unit = { _, _ -> },
     onLinkDeleted: (linkId: Int) -> Unit = {}
 ) {
@@ -200,22 +202,30 @@ fun NodeGraphEditor(
         nodes.associate { it.id to measureNodeWidth(it, textMeasurer) }
     }
 
-    val nodePositions = remember(nodes, nodeWidths) {
+    val nodePositions = remember(nodes, nodeWidths, chain) {
         mutableStateMapOf<Int, Offset>().also { map ->
             // Three columns, as uapmd-app arranges them (PluginGraphEditor.cpp:330,
             // :455): the graph's input on the left, its output on the right, and
             // everything else stacked between them. A single row would be tidier for
             // a plain chain, but it puts uninvolved nodes directly on the path of a
             // link that skips them, which reads as a connection that is not there.
-            val sources = nodes.filter { it.inputs.isEmpty() }
-            val sinks = nodes.filter { it.outputs.isEmpty() && it.inputs.isNotEmpty() }
-            val middle = nodes - sources.toSet() - sinks.toSet()
+            // A fixed output chain (uapmd-app's output processors) runs as a row
+            // after the middle column, so its links read left to right.
+            val chained = chain.mapNotNull { id -> nodes.firstOrNull { it.id == id } }
+            val sources = nodes.filter { it.inputs.isEmpty() } - chained.toSet()
+            val sinks = nodes.filter { it.outputs.isEmpty() && it.inputs.isNotEmpty() } - chained.toSet()
+            val middle = nodes - sources.toSet() - sinks.toSet() - chained.toSet()
 
             fun widthOf(node: GraphNode) = nodeWidths[node.id] ?: NODE_W_MIN
             val leftWidth = sources.maxOfOrNull { widthOf(it) } ?: 0f
             val middleWidth = middle.maxOfOrNull { widthOf(it) } ?: 0f
             val middleX = 60f + leftWidth + COLUMN_GAP
-            val rightX = middleX + middleWidth + COLUMN_GAP
+            var chainX = if (middle.isEmpty()) middleX else middleX + middleWidth + COLUMN_GAP
+            chained.forEach { node ->
+                map[node.id] = initialNodePositions[node.id] ?: Offset(chainX, 80f)
+                chainX += widthOf(node) + COLUMN_GAP
+            }
+            val rightX = if (chained.isEmpty()) middleX + middleWidth + COLUMN_GAP else chainX
 
             fun place(column: List<GraphNode>, x: Float) {
                 var y = 80f

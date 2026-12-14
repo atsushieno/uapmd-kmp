@@ -233,6 +233,18 @@ UAPMD_C_EXPORT uint32_t uapmd_graph_render_lead_in_samples(uapmd_plugin_graph_t 
 UAPMD_C_EXPORT uint32_t uapmd_graph_main_output_latency_in_samples(uapmd_plugin_graph_t graph);
 UAPMD_C_EXPORT double   uapmd_graph_main_output_tail_length_in_seconds(uapmd_plugin_graph_t graph);
 
+/* uapmd_graph::GraphOutputProcessing: the fixed audio chain after the editable routes.
+ * `audio_node_ids` are in signal order and stay valid until the next call on this thread. */
+typedef struct uapmd_graph_output_processing {
+    uint32_t audio_node_id_count;
+    const char* const* audio_node_ids;
+    bool implicit_audio_passthrough;
+} uapmd_graph_output_processing_t;
+
+/* GraphOutputProcessingExtension::outputProcessing(). Returns false, leaving `out`
+ * untouched, when the graph has no such extension. Control thread only. */
+UAPMD_C_EXPORT bool uapmd_graph_output_processing(uapmd_plugin_graph_t graph, uapmd_graph_output_processing_t* out);
+
 /* ═══════════════════════════════════════════════════════════════════════════
  *  MidiIOFeature
  * ═══════════════════════════════════════════════════════════════════════════ */
@@ -275,6 +287,149 @@ UAPMD_C_EXPORT void   uapmd_ump_in_request_preset_load(uapmd_ump_input_mapper_t 
 UAPMD_C_EXPORT void uapmd_ump_out_send_parameter_value(uapmd_ump_output_mapper_t m, uint16_t index, double value);
 UAPMD_C_EXPORT void uapmd_ump_out_send_per_note_controller_value(uapmd_ump_output_mapper_t m, uint8_t note, uint8_t index, double value);
 UAPMD_C_EXPORT void uapmd_ump_out_send_preset_index_change(uapmd_ump_output_mapper_t m, uint32_t index);
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ *  Plug-in hosting, graph and remidy constants and enum values
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Plug-in instance extension ids (uapmd_plugin_hosting, remidy and uapmd::ara). */
+#define UAPMD_PLUGIN_STATE_CHANGE_EXTENSION_ID       "dev.atsushieno.uapmd.plugin-instance.state-change.v1"
+#define UAPMD_AAP_UI_HOST_DETAILS_EXTENSION_ID       "dev.atsushieno.uapmd.plugin-instance.aap-ui-host-details.v1"
+#define UAPMD_AAP_PLUGIN_INSTANCE_EXTENSION_ID       "dev.atsushieno.remidy.aap.instance.v1"
+#define UAPMD_ARA_PLUGIN_EXTENSION_ID                "dev.atsushieno.uapmd.ara.plugin.v1"
+#define UAPMD_ARA_PLUGIN_INSTANCE_HANDLE_EXTENSION_ID "dev.atsushieno.uapmd-ara.plugin-instance.handles.v1"
+
+/* uapmd_graph::webaudio_compat node types. */
+#define UAPMD_GAIN_NODE_TYPE             "webaudio:GainNode"
+#define UAPMD_ANALYSER_NODE_TYPE         "webaudio:AnalyserNode"
+#define UAPMD_CHANNEL_MERGER_NODE_TYPE   "webaudio:ChannelMergerNode"
+#define UAPMD_CHANNEL_SPLITTER_NODE_TYPE "webaudio:ChannelSplitterNode"
+
+/* remidy::Sysex7Assembler::MAX_MESSAGE_SIZE. */
+#define UAPMD_SYSEX7_MAX_MESSAGE_SIZE 1024
+
+/* uapmd_plugin_hosting::AudioPluginScanning::ScanningStrategy and
+ * remidy::PluginScanning::ScanningStrategyValue, which share these values. */
+typedef enum uapmd_scanning_strategy {
+    UAPMD_SCANNING_STRATEGY_NEVER  = 0,
+    UAPMD_SCANNING_STRATEGY_MAYBE  = 1,
+    UAPMD_SCANNING_STRATEGY_ALWAYS = 2
+} uapmd_scanning_strategy_t;
+
+/* uapmd_plugin_hosting::AudioPluginUIThreadRequirement and remidy::PluginUIThreadRequirement:
+ * uint32_t bit flags, so plain defines rather than a C enum. */
+typedef uint32_t uapmd_ui_thread_requirement_t;
+#define UAPMD_UI_THREAD_NOT_REQUIRED                 0u
+#define UAPMD_UI_THREAD_FOR_INSTANCE_CONTROL         1u
+#define UAPMD_UI_THREAD_FOR_PARAMETERS               2u
+#define UAPMD_UI_THREAD_FOR_STATE                    4u
+#define UAPMD_UI_THREAD_FOR_ALL_NON_AUDIO_OPERATION  0xFFFFFFFFu
+
+/* uapmd_graph::TrackOutputRoutingTargetType. */
+typedef enum uapmd_track_output_routing_target_type {
+    UAPMD_TRACK_OUTPUT_ROUTING_DISABLED         = 0,
+    UAPMD_TRACK_OUTPUT_ROUTING_MASTER_INPUT_BUS = 1,
+    UAPMD_TRACK_OUTPUT_ROUTING_MAIN_MIX_BUS     = 2
+} uapmd_track_output_routing_target_type_t;
+
+/* remidy::PluginBundlePool::RetentionPolicy. */
+typedef enum uapmd_retention_policy {
+    UAPMD_RETENTION_POLICY_RETAIN             = 0,
+    UAPMD_RETENTION_POLICY_UNLOAD_IMMEDIATELY = 1
+} uapmd_retention_policy_t;
+
+/* remidy::StatusCode. */
+typedef enum uapmd_status_code {
+    UAPMD_STATUS_CODE_OK                                  = 0,
+    UAPMD_STATUS_CODE_NOT_IMPLEMENTED                     = 1,
+    UAPMD_STATUS_CODE_BUNDLE_NOT_FOUND                    = 2,
+    UAPMD_STATUS_CODE_FAILED_TO_INSTANTIATE               = 3,
+    UAPMD_STATUS_CODE_ALREADY_INSTANTIATED                = 4,
+    UAPMD_STATUS_CODE_FAILED_TO_CONFIGURE                 = 5,
+    UAPMD_STATUS_CODE_FAILED_TO_START_PROCESSING          = 6,
+    UAPMD_STATUS_CODE_FAILED_TO_STOP_PROCESSING           = 7,
+    UAPMD_STATUS_CODE_FAILED_TO_PROCESS                   = 8,
+    UAPMD_STATUS_CODE_UNSUPPORTED_CHANNEL_LAYOUT_REQUESTED = 9,
+    UAPMD_STATUS_CODE_ALREADY_INVALID_STATE               = 10,
+    UAPMD_STATUS_CODE_INVALID_PARAMETER_OPERATION         = 11,
+    UAPMD_STATUS_CODE_INSUFFICIENT_MEMORY                 = 12
+} uapmd_status_code_t;
+
+/* remidy::Logger::LogLevel. */
+typedef enum uapmd_log_level {
+    UAPMD_LOG_LEVEL_DIAGNOSTIC = 0,
+    UAPMD_LOG_LEVEL_INFO       = 1,
+    UAPMD_LOG_LEVEL_WARNING    = 2,
+    UAPMD_LOG_LEVEL_ERROR      = 3
+} uapmd_log_level_t;
+
+/* remidy::AudioContentType. */
+typedef enum uapmd_audio_content_type {
+    UAPMD_AUDIO_CONTENT_TYPE_FLOAT32 = 0,
+    UAPMD_AUDIO_CONTENT_TYPE_FLOAT64 = 1
+} uapmd_audio_content_type_t;
+
+/* remidy::PerNoteControllerContextTypes (bit flags). */
+typedef enum uapmd_per_note_controller_context_type {
+    UAPMD_PER_NOTE_CONTROLLER_NONE        = 0,
+    UAPMD_PER_NOTE_CONTROLLER_PER_CHANNEL = 1,
+    UAPMD_PER_NOTE_CONTROLLER_PER_NOTE    = 2,
+    UAPMD_PER_NOTE_CONTROLLER_PER_GROUP   = 4,
+    UAPMD_PER_NOTE_CONTROLLER_PER_EXTRA   = 8
+} uapmd_per_note_controller_context_type_t;
+
+/* uapmd::ara::AraStatus. */
+typedef enum uapmd_ara_status {
+    UAPMD_ARA_STATUS_OK                 = 0,
+    UAPMD_ARA_STATUS_UNSUPPORTED_PLUGIN = 1,
+    UAPMD_ARA_STATUS_INVALID_DOCUMENT   = 2,
+    UAPMD_ARA_STATUS_INVALID_OBJECT     = 3,
+    UAPMD_ARA_STATUS_BACKEND_ERROR      = 4,
+    UAPMD_ARA_STATUS_CANCELLED          = 5
+} uapmd_ara_status_t;
+
+/* uapmd::ara::AraContentKind. */
+typedef enum uapmd_ara_content_kind {
+    UAPMD_ARA_CONTENT_KIND_UNKNOWN              = 0,
+    UAPMD_ARA_CONTENT_KIND_AUDIO_SOURCE_SAMPLES = 1,
+    UAPMD_ARA_CONTENT_KIND_AUDIO_SOURCE_PEAKS   = 2,
+    UAPMD_ARA_CONTENT_KIND_TEMPO_MAP            = 3,
+    UAPMD_ARA_CONTENT_KIND_TIME_SIGNATURES      = 4,
+    UAPMD_ARA_CONTENT_KIND_CLIP_MARKERS         = 5,
+    UAPMD_ARA_CONTENT_KIND_AUDIO_WARPS          = 6,
+    UAPMD_ARA_CONTENT_KIND_NOTES                = 7,
+    UAPMD_ARA_CONTENT_KIND_CHORDS               = 8,
+    UAPMD_ARA_CONTENT_KIND_KEYS                 = 9,
+    UAPMD_ARA_CONTENT_KIND_LYRICS               = 10
+} uapmd_ara_content_kind_t;
+
+/* uapmd::ara::AraContentScope. */
+typedef enum uapmd_ara_content_scope {
+    UAPMD_ARA_CONTENT_SCOPE_AUDIO_SOURCE       = 0,
+    UAPMD_ARA_CONTENT_SCOPE_AUDIO_MODIFICATION = 1,
+    UAPMD_ARA_CONTENT_SCOPE_PLAYBACK_REGION    = 2
+} uapmd_ara_content_scope_t;
+
+/* uapmd::ara::AraContentGrade. */
+typedef enum uapmd_ara_content_grade {
+    UAPMD_ARA_CONTENT_GRADE_INITIAL  = 0,
+    UAPMD_ARA_CONTENT_GRADE_DETECTED = 1,
+    UAPMD_ARA_CONTENT_GRADE_ADJUSTED = 2,
+    UAPMD_ARA_CONTENT_GRADE_APPROVED = 3
+} uapmd_ara_content_grade_t;
+
+/* uapmd::ara::AraPluginInstanceHandleKind. */
+typedef enum uapmd_ara_plugin_instance_handle_kind {
+    UAPMD_ARA_HANDLE_KIND_VST3_FACTORY               = 0,
+    UAPMD_ARA_HANDLE_KIND_VST3_COMPONENT             = 1,
+    UAPMD_ARA_HANDLE_KIND_VST3_AUDIO_PROCESSOR       = 2,
+    UAPMD_ARA_HANDLE_KIND_VST3_UNKNOWN               = 3,
+    UAPMD_ARA_HANDLE_KIND_CLAP_PLUGIN                = 4,
+    UAPMD_ARA_HANDLE_KIND_AUDIO_UNIT_V2              = 5,
+    UAPMD_ARA_HANDLE_KIND_AUDIO_UNIT_V3              = 6,
+    UAPMD_ARA_HANDLE_KIND_AUDIO_UNIT_V3_BRIDGED_V2   = 7,
+    UAPMD_ARA_HANDLE_KIND_AAP_REMOTE_PLUGIN_INSTANCE = 8
+} uapmd_ara_plugin_instance_handle_kind_t;
 
 #ifdef __cplusplus
 }

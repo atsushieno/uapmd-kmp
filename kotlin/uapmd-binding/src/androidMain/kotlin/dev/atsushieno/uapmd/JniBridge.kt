@@ -179,6 +179,7 @@ object JniBridge {
     @JvmStatic external fun uapmdGraphRenderLeadInSamples(h: Long): Int
     @JvmStatic external fun uapmdGraphMainOutputLatencyInSamples(h: Long): Int
     @JvmStatic external fun uapmdGraphMainOutputTailLengthInSeconds(h: Long): Double
+    @JvmStatic external fun uapmdGraphOutputProcessing(h: Long): Array<String?>?
 
     // ─── MidiIO ───────────────────────────────────────────────────────────────
 

@@ -908,6 +908,21 @@ JNIEXPORT jdouble JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdGraphMainOutp
         JNIEnv*, jclass, jlong h) {
     return uapmd_graph_main_output_tail_length_in_seconds(j2p<uapmd_plugin_graph_t>(h));
 }
+// [0] is implicit_audio_passthrough ("1"/"0"), followed by the node ids; null without the extension.
+JNIEXPORT jobjectArray JNICALL Java_dev_atsushieno_uapmd_JniBridge_uapmdGraphOutputProcessing(
+        JNIEnv* env, jclass, jlong h) {
+    uapmd_graph_output_processing_t processing{};
+    if (!uapmd_graph_output_processing(j2p<uapmd_plugin_graph_t>(h), &processing))
+        return nullptr;
+    jclass sc = env->FindClass("java/lang/String");
+    jobjectArray arr = env->NewObjectArray(static_cast<jsize>(processing.audio_node_id_count + 1), sc, nullptr);
+    env->SetObjectArrayElement(arr, 0, env->NewStringUTF(processing.implicit_audio_passthrough ? "1" : "0"));
+    for (uint32_t i = 0; i < processing.audio_node_id_count; ++i) {
+        const char* id = processing.audio_node_ids[i];
+        env->SetObjectArrayElement(arr, static_cast<jsize>(i + 1), env->NewStringUTF(id ? id : ""));
+    }
+    return arr;
+}
 
 // ─── MidiIO ───────────────────────────────────────────────────────────────────
 

@@ -476,6 +476,15 @@ class JvmPluginGraph internal constructor(
     override val mainOutputLatencyInSamples: UInt get() = lib.uapmd_graph_main_output_latency_in_samples(handle).toUInt()
     override val mainOutputTailLengthInSeconds: Double get() = lib.uapmd_graph_main_output_tail_length_in_seconds(handle)
 
+    override fun outputProcessing(): GraphOutputProcessing? {
+        val out = UapmdGraphOutputProcessing()
+        if (!lib.uapmd_graph_output_processing(handle, out))
+            return null
+        val ids = out.audio_node_ids?.takeIf { out.audio_node_id_count > 0 }
+            ?.getStringArray(0, out.audio_node_id_count)?.toList() ?: emptyList()
+        return GraphOutputProcessing(ids, out.implicit_audio_passthrough != 0.toByte())
+    }
+
     override fun close() {
         lib.uapmd_graph_destroy(handle)
     }

@@ -1007,6 +1007,13 @@ UAPMD_C_EXPORT void uapmd_transport_record(uapmd_transport_controller_t tc);
 UAPMD_C_EXPORT void uapmd_app_notify_ui_ready(uapmd_app_model_t app);
 UAPMD_C_EXPORT void uapmd_app_notify_persistent_storage_ready(uapmd_app_model_t app);
 
+/* uapmd_app::AppModel::TrackLayoutChange::Type. */
+typedef enum uapmd_track_layout_change_type {
+    UAPMD_TRACK_LAYOUT_CHANGE_ADDED   = 0,
+    UAPMD_TRACK_LAYOUT_CHANGE_REMOVED = 1,
+    UAPMD_TRACK_LAYOUT_CHANGE_CLEARED = 2
+} uapmd_track_layout_change_type_t;
+
 #ifdef __cplusplus
 }
 #endif

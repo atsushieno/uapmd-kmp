@@ -139,3 +139,43 @@ unless a row says otherwise.
 | Item | Bindings |
 |---|---|
 | `TimelineFacade::loadProject()` is callback-based; the blocking `uapmd_tl_load_project` waits on a future | `uapmd_tl_load_project_async` / `TimelineFacade.loadProjectAsync()` (overridden on JS and WasmJs; elsewhere it wraps the blocking call). `UapmdHost` loads through it: in a browser a WebCLAP plug-in is fetched and compiled by JavaScript, so a main thread blocked in the synchronous call never lets it finish and the tab freezes right after "instantiating WebCLAP Piano" |
+
+---
+
+## 5 · The `41fbeae1` bump (from `49a2abc5`)
+
+Bound: `GraphOutputProcessingExtension::outputProcessing()` (`uapmd_graph_output_processing`,
+`PluginGraph.outputProcessing()`, null without the extension; wasm32 `uapmd_graph_output_processing_t`
+count@0, ids@4, passthrough@8, sizeof 12). uapmd-cmp's graph editor draws the output chain with it.
+
+Bound: `SequencerEngine::kProcessAudioRetry` (`UAPMD_PROCESS_AUDIO_RETRY`, checked by a
+`static_assert`; `SequencerEngine.PROCESS_AUDIO_RETRY`). Constants are bound whether or not the
+functions that use them are, as `UAPMD_AUDIO_BLOCK_CAPACITY_IN_FRAMES` already is.
+
+---
+
+## 6 · Public constants and enum values
+
+Every public constant and enum in uapmd's `include/` headers now has C and Kotlin values, whether
+or not the API that uses it is bound. `c-api/src/uapmd-c-values.cpp` checks each against uapmd
+with `static_assert`; the ARA ones only where `uapmd::ara` is built (`UAPMD_C_API_HAS_ARA`).
+
+Shape: C `typedef enum` (or `typedef uintN_t` plus `#define`s where C++ fixes the underlying type);
+Kotlin `object Name { const val MEMBER: Int = n }`. Never a Kotlin enum class, which rejects
+values it does not list, and never a value class.
+
+| Area | C | Kotlin |
+|---|---|---|
+| Constants | extension ids, `UAPMD_*_NODE_TYPE`, `UAPMD_SYSEX7_MAX_MESSAGE_SIZE`, panner types, `UAPMD_MASTER_MARKER_REFERENCE_ID` | `PluginExtensionIds`, `BuiltInNodeTypes`, `Sysex7Assembler`, `TrackOutputPanner.*_PANNER_TYPE`, `TimeReference.MASTER_MARKER_REFERENCE_ID` |
+| Engine | transport transition, processing stage, offline/realtime tail policies, render step state, output alignment | same names in `UapmdEngine.kt`; `AudioDeviceChange` |
+| Hosting, graph, remidy, ARA | scanning strategy, UI thread requirement (`uint32_t`), routing target, retention policy, status code, log level, content type, per-note controller context, five ARA enums | same names in `UapmdPlugin.kt` |
+| Data, app model | project object kind, clip move result, MIDI automation event type (`uint8_t`), track layout change type | plus `SourceNodeType`, `PluginScanRequest` |
+
+`FramebufferCursor` gains `SIZE_ALL`, `WAIT` and `NOT_ALLOWED`, and is now Int values:
+`FramebufferUiHost.setCursor(Int)` used to turn these three into `ARROW`.
+
+Not bound because they are `private` members, not API: `FrozenTrackManager::kExtensionId`,
+`kManifestPath`, `TempoMap::kDefaultBpm`, `Smf2ClipReaderWriter::kFileHeader`,
+`ProjectSelectionService::Notification::Kind`.
+
+The 32 Kotlin enum classes from before this still drop unlisted values in `fromNative`.

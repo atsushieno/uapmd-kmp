@@ -378,5 +378,11 @@ class AndroidPluginGraph internal constructor(
     override val mainOutputLatencyInSamples: UInt get() = JniBridge.uapmdGraphMainOutputLatencyInSamples(handle).toUInt()
     override val mainOutputTailLengthInSeconds: Double get() = JniBridge.uapmdGraphMainOutputTailLengthInSeconds(handle)
 
+    override fun outputProcessing(): GraphOutputProcessing? {
+        // [0] is implicit_audio_passthrough ("1"/"0"), the rest are the node ids.
+        val r = JniBridge.uapmdGraphOutputProcessing(handle) ?: return null
+        return GraphOutputProcessing(r.drop(1).map { it.orEmpty() }, r.firstOrNull() == "1")
+    }
+
     override fun close() = JniBridge.uapmdGraphDestroy(handle)
 }

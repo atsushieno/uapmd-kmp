@@ -200,4 +200,161 @@ interface PluginGraph : AutoCloseable {
     val renderLeadInSamples: UInt
     val mainOutputLatencyInSamples: UInt
     val mainOutputTailLengthInSeconds: Double
+    /**
+     * `GraphOutputProcessingExtension::outputProcessing()`; null when the graph has no such
+     * extension. Control thread only.
+     */
+    fun outputProcessing(): GraphOutputProcessing?
+}
+
+/** `uapmd_graph::GraphOutputProcessing`: the fixed audio chain after the editable graph routes. */
+data class GraphOutputProcessing(
+    /** In signal order. */
+    val audioNodeIds: List<String>,
+    val implicitAudioPassthrough: Boolean
+)
+
+/** Plug-in instance extension ids from uapmd_plugin_hosting, remidy and uapmd::ara. */
+object PluginExtensionIds {
+    const val FRAMEBUFFER_UI: String = "dev.atsushieno.uapmd.plugin-instance.framebuffer-ui.v1"
+    const val STATE_CHANGE: String = "dev.atsushieno.uapmd.plugin-instance.state-change.v1"
+    const val AAP_UI_HOST_DETAILS: String = "dev.atsushieno.uapmd.plugin-instance.aap-ui-host-details.v1"
+    const val AAP_PLUGIN_INSTANCE: String = "dev.atsushieno.remidy.aap.instance.v1"
+    const val ARA_PLUGIN: String = "dev.atsushieno.uapmd.ara.plugin.v1"
+    const val ARA_PLUGIN_INSTANCE_HANDLE: String = "dev.atsushieno.uapmd-ara.plugin-instance.handles.v1"
+}
+
+/** `uapmd_graph::webaudio_compat` node types. */
+object BuiltInNodeTypes {
+    const val GAIN: String = "webaudio:GainNode"
+    const val ANALYSER: String = "webaudio:AnalyserNode"
+    const val CHANNEL_MERGER: String = "webaudio:ChannelMergerNode"
+    const val CHANNEL_SPLITTER: String = "webaudio:ChannelSplitterNode"
+}
+
+/** `remidy::Sysex7Assembler` constants. */
+object Sysex7Assembler {
+    const val MAX_MESSAGE_SIZE: Int = 1024
+}
+
+/** `AudioPluginScanning::ScanningStrategy` and `remidy::PluginScanning::ScanningStrategyValue` values. */
+object ScanningStrategy {
+    const val NEVER: Int = 0
+    const val MAYBE: Int = 1
+    const val ALWAYS: Int = 2
+}
+
+/** `AudioPluginUIThreadRequirement` and `remidy::PluginUIThreadRequirement` bit flags (`uint32_t`). */
+object UiThreadRequirement {
+    const val NOT_REQUIRED: UInt = 0u
+    const val FOR_INSTANCE_CONTROL: UInt = 1u
+    const val FOR_PARAMETERS: UInt = 2u
+    const val FOR_STATE: UInt = 4u
+    const val FOR_ALL_NON_AUDIO_OPERATION: UInt = 0xFFFFFFFFu
+}
+
+/** `uapmd_graph::TrackOutputRoutingTargetType` values. */
+object TrackOutputRoutingTargetType {
+    const val DISABLED: Int = 0
+    const val MASTER_INPUT_BUS: Int = 1
+    const val MAIN_MIX_BUS: Int = 2
+}
+
+/** `remidy::PluginBundlePool::RetentionPolicy` values. */
+object RetentionPolicy {
+    const val RETAIN: Int = 0
+    const val UNLOAD_IMMEDIATELY: Int = 1
+}
+
+/** `remidy::StatusCode` values. */
+object StatusCode {
+    const val OK: Int = 0
+    const val NOT_IMPLEMENTED: Int = 1
+    const val BUNDLE_NOT_FOUND: Int = 2
+    const val FAILED_TO_INSTANTIATE: Int = 3
+    const val ALREADY_INSTANTIATED: Int = 4
+    const val FAILED_TO_CONFIGURE: Int = 5
+    const val FAILED_TO_START_PROCESSING: Int = 6
+    const val FAILED_TO_STOP_PROCESSING: Int = 7
+    const val FAILED_TO_PROCESS: Int = 8
+    const val UNSUPPORTED_CHANNEL_LAYOUT_REQUESTED: Int = 9
+    const val ALREADY_INVALID_STATE: Int = 10
+    const val INVALID_PARAMETER_OPERATION: Int = 11
+    const val INSUFFICIENT_MEMORY: Int = 12
+}
+
+/** `remidy::Logger::LogLevel` values. */
+object LogLevel {
+    const val DIAGNOSTIC: Int = 0
+    const val INFO: Int = 1
+    const val WARNING: Int = 2
+    const val ERROR: Int = 3
+}
+
+/** `remidy::AudioContentType` values. */
+object AudioContentType {
+    const val FLOAT32: Int = 0
+    const val FLOAT64: Int = 1
+}
+
+/** `remidy::PerNoteControllerContextTypes` bit flags. */
+object PerNoteControllerContextType {
+    const val NONE: Int = 0
+    const val PER_CHANNEL: Int = 1
+    const val PER_NOTE: Int = 2
+    const val PER_GROUP: Int = 4
+    const val PER_EXTRA: Int = 8
+}
+
+/** `uapmd::ara::AraStatus` values. */
+object AraStatus {
+    const val OK: Int = 0
+    const val UNSUPPORTED_PLUGIN: Int = 1
+    const val INVALID_DOCUMENT: Int = 2
+    const val INVALID_OBJECT: Int = 3
+    const val BACKEND_ERROR: Int = 4
+    const val CANCELLED: Int = 5
+}
+
+/** `uapmd::ara::AraContentKind` values. */
+object AraContentKind {
+    const val UNKNOWN: Int = 0
+    const val AUDIO_SOURCE_SAMPLES: Int = 1
+    const val AUDIO_SOURCE_PEAKS: Int = 2
+    const val TEMPO_MAP: Int = 3
+    const val TIME_SIGNATURES: Int = 4
+    const val CLIP_MARKERS: Int = 5
+    const val AUDIO_WARPS: Int = 6
+    const val NOTES: Int = 7
+    const val CHORDS: Int = 8
+    const val KEYS: Int = 9
+    const val LYRICS: Int = 10
+}
+
+/** `uapmd::ara::AraContentScope` values. */
+object AraContentScope {
+    const val AUDIO_SOURCE: Int = 0
+    const val AUDIO_MODIFICATION: Int = 1
+    const val PLAYBACK_REGION: Int = 2
+}
+
+/** `uapmd::ara::AraContentGrade` values. */
+object AraContentGrade {
+    const val INITIAL: Int = 0
+    const val DETECTED: Int = 1
+    const val ADJUSTED: Int = 2
+    const val APPROVED: Int = 3
+}
+
+/** `uapmd::ara::AraPluginInstanceHandleKind` values. */
+object AraPluginInstanceHandleKind {
+    const val VST3_FACTORY: Int = 0
+    const val VST3_COMPONENT: Int = 1
+    const val VST3_AUDIO_PROCESSOR: Int = 2
+    const val VST3_UNKNOWN: Int = 3
+    const val CLAP_PLUGIN: Int = 4
+    const val AUDIO_UNIT_V2: Int = 5
+    const val AUDIO_UNIT_V3: Int = 6
+    const val AUDIO_UNIT_V3_BRIDGED_V2: Int = 7
+    const val AAP_REMOTE_PLUGIN_INSTANCE: Int = 8
 }

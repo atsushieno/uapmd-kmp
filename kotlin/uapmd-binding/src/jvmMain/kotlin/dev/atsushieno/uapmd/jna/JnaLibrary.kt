@@ -813,6 +813,13 @@ open class UapmdGraphNode : Structure {
     @JvmField var main_output_bus_index: Int = 0
 }
 
+@FieldOrder("audio_node_id_count", "audio_node_ids", "implicit_audio_passthrough")
+open class UapmdGraphOutputProcessing : Structure() {
+    @JvmField var audio_node_id_count: Int = 0
+    @JvmField var audio_node_ids: Pointer? = null
+    @JvmField var implicit_audio_passthrough: Byte = 0
+}
+
 @FieldOrder(
     "success", "error", "count", "nodes", "audio_bus_count", "audio_buses",
     "graph_audio_input_bus_count", "graph_audio_output_bus_count",
@@ -1470,6 +1477,7 @@ interface UapmdLibrary : Library {
     fun uapmd_graph_render_lead_in_samples(graph: Pointer?): Int
     fun uapmd_graph_main_output_latency_in_samples(graph: Pointer?): Int
     fun uapmd_graph_main_output_tail_length_in_seconds(graph: Pointer?): Double
+    fun uapmd_graph_output_processing(graph: Pointer?, out: UapmdGraphOutputProcessing?): Boolean
 
     // ── MidiIO ───────────────────────────────────────────────────────────────
 

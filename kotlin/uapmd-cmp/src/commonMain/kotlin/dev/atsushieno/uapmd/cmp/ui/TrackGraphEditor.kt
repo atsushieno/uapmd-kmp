@@ -19,135 +19,135 @@ import dev.atsushieno.uapmd.GraphBusType
 import dev.atsushieno.uapmd.GraphConnection
 import dev.atsushieno.uapmd.GraphEndpoint
 import dev.atsushieno.uapmd.GraphEndpointType
+import dev.atsushieno.uapmd.GraphNodesResult
+import dev.atsushieno.uapmd.GraphOutputProcessing
 import dev.atsushieno.uapmd.cmp.UapmdHost
-import dev.atsushieno.uapmd.cmp.backgroundDispatcher
 import dev.atsushieno.uapmd.cmp.nodegraph.BusType
 import dev.atsushieno.uapmd.cmp.nodegraph.GraphLink
 import dev.atsushieno.uapmd.cmp.nodegraph.GraphNode
 import dev.atsushieno.uapmd.cmp.nodegraph.GraphPin
 import dev.atsushieno.uapmd.cmp.nodegraph.NodeGraphEditor
-import kotlinx.coroutines.withContext
+
+private const val GraphInputKey = "graph:input"
+private const val GraphOutputKey = "graph:output"
 
 /**
- * uapmd-app's per-track Plugin Graph Editor, on the ported NodeGraph canvas.
- *
- * A track starts on the simple linear chain; editing requires switching it to
- * the editable graph first, which is what "Use Editor Graph" does.
- *
- * Pins are keyed exactly as `PluginGraphEditor::pinKeyForDescriptor` keys them
- * (:172) — by node id, bus type, direction and bus index. Each part is load-bearing:
- *
- *  - **node id**, not instance id, because `instance_id` is -1 for the graph's own
- *    two endpoints *and* for every built-in node, so it cannot tell them apart;
- *  - **bus type separately from bus index**, because a connection carries its bus
- *    type on the connection while both bus types number their buses from 0, so an
- *    event connection on bus 0 and an audio connection on bus 0 are different pins.
- *
- * Getting either wrong mints a pin id no node owns, and every link then points at
- * nothing — which is exactly how this window used to render: all nodes, no edges.
- *
- * The C API reports the graph as the C++ API models it — every bus, with its own
- * `enabled` flag — so which buses earn a pin is decided below rather than upstream.
+ * A pin's full identity, as `PluginGraphEditor::pinKeyForDescriptor` keys it (:172): by
+ * node id (instance id is -1 for both endpoints and every built-in node), bus type and
+ * bus index separately (both bus types number from 0), and direction.
  */
-@Composable
-fun TrackGraphEditor(host: UapmdHost, trackIndex: Int) {
-    var revision by remember { mutableStateOf(0) }
-    var status by remember { mutableStateOf<String?>(null) }
+internal data class TrackGraphPin(
+    val nodeId: String,
+    val endpointType: GraphEndpointType,
+    val instanceId: Int,
+    val busType: GraphBusType,
+    val isInput: Boolean,
+    val busIndex: UInt
+) {
+    fun toEndpoint() = GraphEndpoint(endpointType, nodeId, instanceId, busIndex)
+}
 
-    // Opening the editor converts the track to the editable DAG, as uapmd-app does
-    // before it ever shows the window (`PluginGraphEditor::showTrack`, :131). Without
-    // this the window opens on the simple linear chain, which reports no connections
-    // at all, so every node renders unconnected until the user thinks to press the
-    // button. Off the UI thread: this migrates the track's graph.
-    LaunchedEffect(trackIndex) {
-        val ok = withContext(backgroundDispatcher()) {
-            host.model.ensureTrackUsesEditorGraph(trackIndex)
-        }
-        if (!ok) status = "Could not switch this track to the editor graph."
-        revision++
-    }
+/**
+ * What the canvas draws for a track graph. Only editable pins resolve through [pinFor] and
+ * only real connections through [connectionFor]; the fixed output chain is drawn but inert.
+ */
+internal class TrackGraphView(
+    val nodes: List<GraphNode>,
+    val links: List<GraphLink>,
+    /** Canvas node ids of the output processors, in signal order. */
+    val outputChain: List<Int>,
+    private val editablePins: Map<Int, TrackGraphPin>,
+    private val linkConnections: Map<Int, GraphConnection>,
+    private val outputChainInput: String?
+) {
+    fun pinFor(pinId: Int): TrackGraphPin? = editablePins[pinId]
+    fun connectionFor(linkId: Int): GraphConnection? = linkConnections[linkId]
 
-    val connections = remember(trackIndex, revision) { host.model.getTrackGraphConnections(trackIndex) }
-    val graph = remember(trackIndex, revision) { host.model.getTrackGraphNodes(trackIndex) }
+    /** The first output processor's audio input stands for the graph output (:547). */
+    fun targetEndpoint(pin: TrackGraphPin): GraphEndpoint =
+        if (outputChainInput != null && pin.nodeId == outputChainInput)
+            GraphEndpoint(GraphEndpointType.GraphOutput, GraphOutputKey, -1, pin.busIndex)
+        else pin.toEndpoint()
+}
 
-    /**
-     * A pin's full identity. The canvas wants flat ints, so these are interned into
-     * ids; the descriptor is kept so a new link can be turned back into endpoints.
-     */
-    data class PinDescriptor(
-        val nodeId: String,
-        val endpointType: GraphEndpointType,
-        val instanceId: Int,
-        val busType: GraphBusType,
-        val isInput: Boolean,
-        val busIndex: UInt
-    ) {
-        fun toEndpoint() = GraphEndpoint(endpointType, nodeId, instanceId, busIndex)
-    }
+/**
+ * Builds the canvas model as uapmd-app's `PluginGraphEditor::renderGraph` draws it.
+ *
+ * The graph's built-in output processors (the track volume) sit after the editable routes,
+ * so a connection to Graph Output is drawn into the first of them and the chain is drawn
+ * on to Graph Output with fixed links (uapmd 0e89a09d).
+ */
+internal fun buildTrackGraphView(
+    graph: GraphNodesResult,
+    connections: List<GraphConnection>,
+    output: GraphOutputProcessing?
+): TrackGraphView {
+    val outputNodes = output?.audioNodeIds.orEmpty()
+    val pinIds = mutableMapOf<TrackGraphPin, Int>()
+    val editable = mutableMapOf<Int, TrackGraphPin>()
+    fun pinId(d: TrackGraphPin, isEditable: Boolean): Int =
+        pinIds.getOrPut(d) { pinIds.size + 1 }.also { if (isEditable) editable[it] = d }
 
-    val pins = remember(connections, graph) { mutableMapOf<PinDescriptor, Int>() }
-    val descriptors = remember(connections, graph) { mutableMapOf<Int, PinDescriptor>() }
-
-    fun pinId(d: PinDescriptor): Int = pins.getOrPut(d) {
-        (pins.size + 1).also { descriptors[it] = d }
-    }
-
-    // Node ids for the canvas are likewise interned, since it keys nodes by Int.
-    val nodeIds = remember(connections, graph) { mutableMapOf<String, Int>() }
+    val nodeIds = mutableMapOf<String, Int>()
     fun nodeId(key: String): Int = nodeIds.getOrPut(key) { nodeIds.size + 1 }
 
-    val nodes = remember(connections, graph) {
-        val list = mutableListOf<GraphNode>()
+    fun keyOf(n: dev.atsushieno.uapmd.GraphNode) =
+        n.nodeId.ifEmpty { if (n.instanceId >= 0) "plugin:${n.instanceId}" else "" }
+    val instanceOf = graph.nodes.associate { keyOf(it) to it.instanceId }
 
-        fun pinsFor(
-            nodeKey: String,
-            endpointType: GraphEndpointType,
-            instanceId: Int,
-            audioCount: UInt,
-            eventCount: UInt,
-            isInput: Boolean
-        ): List<GraphPin> {
-            val out = mutableListOf<GraphPin>()
-            // Event pins first on the input side, last on the output side: the
-            // order uapmd-app draws them in (PluginGraphEditor.cpp:353-415).
-            if (isInput) repeat(eventCount.toInt()) { bus ->
-                out += GraphPin(
-                    pinId(PinDescriptor(nodeKey, endpointType, instanceId, GraphBusType.Event, true, bus.toUInt())),
-                    "Event In $bus", true, BusType.Event
-                )
-            }
-            repeat(audioCount.toInt()) { bus ->
-                out += GraphPin(
-                    pinId(PinDescriptor(nodeKey, endpointType, instanceId, GraphBusType.Audio, isInput, bus.toUInt())),
-                    if (isInput) "Audio In $bus" else "Audio Out $bus", isInput
-                )
-            }
-            if (!isInput) repeat(eventCount.toInt()) { bus ->
-                out += GraphPin(
-                    pinId(PinDescriptor(nodeKey, endpointType, instanceId, GraphBusType.Event, false, bus.toUInt())),
-                    "Event Out $bus", false, BusType.Event
-                )
-            }
-            return out
+    fun pinsFor(
+        nodeKey: String,
+        endpointType: GraphEndpointType,
+        instanceId: Int,
+        audioCount: UInt,
+        eventCount: UInt,
+        isInput: Boolean,
+        isEditable: Boolean = true
+    ): List<GraphPin> {
+        val out = mutableListOf<GraphPin>()
+        fun pin(busType: GraphBusType, bus: Int) =
+            pinId(TrackGraphPin(nodeKey, endpointType, instanceId, busType, isInput, bus.toUInt()), isEditable)
+        // Event pins first on the input side, last on the output side: the order
+        // uapmd-app draws them in (PluginGraphEditor.cpp:353-415).
+        if (isInput) repeat(eventCount.toInt()) { bus ->
+            out += GraphPin(pin(GraphBusType.Event, bus), "Event In $bus", true, BusType.Event)
         }
+        repeat(audioCount.toInt()) { bus ->
+            out += GraphPin(pin(GraphBusType.Audio, bus), if (isInput) "Audio In $bus" else "Audio Out $bus", isInput)
+        }
+        if (!isInput) repeat(eventCount.toInt()) { bus ->
+            out += GraphPin(pin(GraphBusType.Event, bus), "Event Out $bus", false, BusType.Event)
+        }
+        return out
+    }
 
-        // The graph's own two endpoints. Their direction is inverted: what the graph
-        // takes in is what the nodes inside it read from, so Graph Input has outputs.
-        list += GraphNode(
-            id = nodeId("graph:input"), label = "Graph Input",
-            inputs = emptyList(),
-            outputs = pinsFor(
-                "graph:input", GraphEndpointType.GraphInput, -1,
-                graph.graphAudioInputBusCount, graph.graphEventInputBusCount, isInput = false
-            )
+    val nodes = mutableListOf<GraphNode>()
+    // The graph's own two endpoints. Their direction is inverted: what the graph
+    // takes in is what the nodes inside it read from, so Graph Input has outputs.
+    nodes += GraphNode(
+        id = nodeId(GraphInputKey), label = "Graph Input",
+        inputs = emptyList(),
+        outputs = pinsFor(
+            GraphInputKey, GraphEndpointType.GraphInput, -1,
+            graph.graphAudioInputBusCount, graph.graphEventInputBusCount, isInput = false
         )
-        graph.nodes.forEach { n ->
-            val key = n.nodeId.ifEmpty { if (n.instanceId >= 0) "plugin:${n.instanceId}" else "" }
-            // uapmd-app's pin rules, applied here because they are presentation and
-            // not something the C API should impose (PluginGraphEditor.cpp:353-450):
-            // a hosted plugin shows a pin per *enabled* audio bus and at most one
-            // event pin per direction, while a node with no buses of its own — a
-            // built-in such as the track's gain — takes the graph's own layout.
+    )
+    graph.nodes.forEach { n ->
+        val key = keyOf(n)
+        val chainIndex = outputNodes.indexOf(key)
+        val inputs: List<GraphPin>
+        val outputs: List<GraphPin>
+        if (chainIndex >= 0) {
+            // An output processor carries the graph's output buses through; only the
+            // first one's input is connectable, and it stands for Graph Output.
+            val busCount = graph.graphAudioOutputBusCount
+            inputs = pinsFor(key, GraphEndpointType.Plugin, n.instanceId, busCount, 0u, true, chainIndex == 0)
+            outputs = pinsFor(key, GraphEndpointType.Plugin, n.instanceId, busCount, 0u, false, false)
+        } else {
+            // uapmd-app's pin rules, applied here because they are presentation
+            // (PluginGraphEditor.cpp:353-450): a hosted plugin shows a pin per *enabled*
+            // audio bus and at most one event pin per direction, while a node with no
+            // buses of its own takes the graph's own layout.
             val audioIn: UInt
             val audioOut: UInt
             val eventIn: UInt
@@ -163,40 +163,108 @@ fun TrackGraphEditor(host: UapmdHost, trackIndex: Int) {
                 eventIn = graph.graphEventInputBusCount
                 eventOut = graph.graphEventOutputBusCount
             }
-            list += GraphNode(
-                id = nodeId(key), label = n.displayName.ifEmpty { key },
-                inputs = pinsFor(key, GraphEndpointType.Plugin, n.instanceId, audioIn, eventIn, isInput = true),
-                outputs = pinsFor(key, GraphEndpointType.Plugin, n.instanceId, audioOut, eventOut, isInput = false)
-            )
+            inputs = pinsFor(key, GraphEndpointType.Plugin, n.instanceId, audioIn, eventIn, isInput = true)
+            outputs = pinsFor(key, GraphEndpointType.Plugin, n.instanceId, audioOut, eventOut, isInput = false)
         }
-        list += GraphNode(
-            id = nodeId("graph:output"), label = "Graph Output",
-            inputs = pinsFor(
-                "graph:output", GraphEndpointType.GraphOutput, -1,
-                graph.graphAudioOutputBusCount, graph.graphEventOutputBusCount, isInput = true
-            ),
-            outputs = emptyList()
+        nodes += GraphNode(nodeId(key), n.displayName.ifEmpty { key }, inputs, outputs)
+    }
+    nodes += GraphNode(
+        id = nodeId(GraphOutputKey), label = "Graph Output",
+        inputs = pinsFor(
+            GraphOutputKey, GraphEndpointType.GraphOutput, -1,
+            graph.graphAudioOutputBusCount, graph.graphEventOutputBusCount, isInput = true,
+            isEditable = outputNodes.isEmpty()
+        ),
+        outputs = emptyList()
+    )
+
+    // Links come after the nodes so that every pin a connection names is interned; a
+    // connection that still misses one names a bus the graph no longer reports, and is
+    // dropped rather than drawn to a phantom pin.
+    val chainInputKey = outputNodes.firstOrNull()
+    fun audioIn(key: String?, bus: UInt) =
+        if (key == null) TrackGraphPin(GraphOutputKey, GraphEndpointType.GraphOutput, -1, GraphBusType.Audio, true, bus)
+        else TrackGraphPin(key, GraphEndpointType.Plugin, instanceOf[key] ?: -1, GraphBusType.Audio, true, bus)
+
+    val links = mutableListOf<GraphLink>()
+    val linkConnections = mutableMapOf<Int, GraphConnection>()
+    connections.forEachIndexed { i, c ->
+        if (c.source.resolvedNodeId in outputNodes || c.target.resolvedNodeId in outputNodes)
+            return@forEachIndexed
+        val source = TrackGraphPin(
+            c.source.resolvedNodeId, c.source.type, c.source.instanceId, c.busType, false, c.source.busIndex
         )
-        list
+        val target =
+            if (c.busType == GraphBusType.Audio && c.target.type == GraphEndpointType.GraphOutput)
+                audioIn(chainInputKey, c.target.busIndex)
+            else TrackGraphPin(
+                c.target.resolvedNodeId, c.target.type, c.target.instanceId, c.busType, true, c.target.busIndex
+            )
+        val s = pinIds[source] ?: return@forEachIndexed
+        val t = pinIds[target] ?: return@forEachIndexed
+        links += GraphLink(i + 1, s, t)
+        linkConnections[i + 1] = c
     }
 
-    // Links are built after the nodes so that every pin a connection names has
-    // already been interned; a connection that still misses one refers to a bus the
-    // graph no longer reports, and is dropped rather than drawn to a phantom pin.
-    val links = remember(connections, nodes) {
-        connections.connections.mapIndexedNotNull { i, c ->
-            val source = PinDescriptor(
-                c.source.resolvedNodeId, c.source.type, c.source.instanceId,
-                c.busType, false, c.source.busIndex
-            )
-            val target = PinDescriptor(
-                c.target.resolvedNodeId, c.target.type, c.target.instanceId,
-                c.busType, true, c.target.busIndex
-            )
-            val s = pins[source] ?: return@mapIndexedNotNull null
-            val t = pins[target] ?: return@mapIndexedNotNull null
-            GraphLink(i + 1, s, t)
+    // Fixed links take negative ids, so they never resolve to a connection.
+    var fixedLinkId = -1
+    fun span(source: (UInt) -> TrackGraphPin, target: (UInt) -> TrackGraphPin, busCount: UInt) {
+        for (bus in 0u until busCount) {
+            val s = pinIds[source(bus)] ?: continue
+            val t = pinIds[target(bus)] ?: continue
+            links += GraphLink(fixedLinkId--, s, t)
         }
+    }
+    if (output?.implicitAudioPassthrough == true)
+        span(
+            { TrackGraphPin(GraphInputKey, GraphEndpointType.GraphInput, -1, GraphBusType.Audio, false, it) },
+            { audioIn(chainInputKey, it) },
+            minOf(graph.graphAudioInputBusCount, graph.graphAudioOutputBusCount)
+        )
+    var downstream: String? = null
+    for (key in outputNodes.asReversed()) {
+        val target = downstream
+        span(
+            { TrackGraphPin(key, GraphEndpointType.Plugin, instanceOf[key] ?: -1, GraphBusType.Audio, false, it) },
+            { audioIn(target, it) },
+            graph.graphAudioOutputBusCount
+        )
+        downstream = key
+    }
+
+    return TrackGraphView(
+        nodes, links, outputNodes.mapNotNull { nodeIds[it] }, editable, linkConnections, chainInputKey
+    )
+}
+
+/**
+ * uapmd-app's per-track Plugin Graph Editor, on the ported NodeGraph canvas.
+ *
+ * A track starts on the simple linear chain; editing requires switching it to
+ * the editable graph first, which is what "Use Editor Graph" does.
+ *
+ * The C API reports the graph as the C++ API models it — every bus, with its own
+ * `enabled` flag — so which buses earn a pin is decided in [buildTrackGraphView].
+ */
+@Composable
+fun TrackGraphEditor(host: UapmdHost, trackIndex: Int) {
+    var revision by remember { mutableStateOf(0) }
+    var status by remember { mutableStateOf<String?>(null) }
+
+    // Opening the editor converts the track to the editable DAG, as uapmd-app does
+    // before it ever shows the window (`PluginGraphEditor::showTrack`, :131). It runs a
+    // project command, which uapmd refuses off the model thread, so not in the background.
+    LaunchedEffect(trackIndex) {
+        if (!host.model.ensureTrackUsesEditorGraph(trackIndex))
+            status = "Could not switch this track to the editor graph."
+        revision++
+    }
+
+    val connections = remember(trackIndex, revision) { host.model.getTrackGraphConnections(trackIndex) }
+    val graph = remember(trackIndex, revision) { host.model.getTrackGraphNodes(trackIndex) }
+    val output = remember(trackIndex, revision) { host.trackGraphOutputProcessing(trackIndex) }
+    val view = remember(connections, graph, output) {
+        buildTrackGraphView(graph, connections.connections, output)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -220,12 +288,13 @@ fun TrackGraphEditor(host: UapmdHost, trackIndex: Int) {
         status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
 
         NodeGraphEditor(
-            nodes = nodes,
-            links = links,
+            nodes = view.nodes,
+            links = view.links,
             modifier = Modifier.fillMaxSize(),
+            chain = view.outputChain,
             onLinkCreated = { sourcePinId, targetPinId ->
-                var source = descriptors[sourcePinId]
-                var target = descriptors[targetPinId]
+                var source = view.pinFor(sourcePinId)
+                var target = view.pinFor(targetPinId)
                 // Dragged output-to-input or input-to-output; uapmd-app swaps
                 // rather than refuse (PluginGraphEditor.cpp:494).
                 if (source != null && target != null && source.isInput && !target.isInput) {
@@ -239,7 +308,7 @@ fun TrackGraphEditor(host: UapmdHost, trackIndex: Int) {
                     else -> {
                         val r = host.model.connectTrackGraph(
                             trackIndex,
-                            GraphConnection(0L, source.busType, source.toEndpoint(), target.toEndpoint())
+                            GraphConnection(0L, source.busType, source.toEndpoint(), view.targetEndpoint(target))
                         )
                         status = r.error
                         revision++
@@ -247,7 +316,7 @@ fun TrackGraphEditor(host: UapmdHost, trackIndex: Int) {
                 }
             },
             onLinkDeleted = { linkId ->
-                connections.connections.getOrNull(linkId - 1)?.let { c ->
+                view.connectionFor(linkId)?.let { c ->
                     val r = host.model.disconnectTrackGraphConnection(trackIndex, c.id)
                     status = r.error
                     revision++

@@ -222,7 +222,7 @@ fun uapmdDispatchFbuiMenu(cbId: Int, request: Int, items: Int, itemCount: Int, x
 
 @JsExport
 fun uapmdDispatchFbuiCursor(cbId: Int, cursor: Int, userData: Int) {
-    framebufferUiHosts[cbId]?.setCursor(FramebufferCursor.entries.getOrElse(cursor) { FramebufferCursor.ARROW })
+    framebufferUiHosts[cbId]?.setCursor(cursor)
 }
 
 /** Asked with no buffer first, for the size including the terminator; then filled. */

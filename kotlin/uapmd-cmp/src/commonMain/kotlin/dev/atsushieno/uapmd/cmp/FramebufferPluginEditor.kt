@@ -66,7 +66,7 @@ fun FramebufferPluginEditor(
                 menu = PendingMenu(items, x, y, complete)
             }
 
-            override fun setCursor(cursor: FramebufferCursor) {
+            override fun setCursor(cursor: Int) {
                 pointer.cursor = cursor
             }
 
@@ -175,7 +175,7 @@ private class PointerState {
     var wheel: Double = 0.0
     var horizontalWheel: Double = 0.0
     var over: Boolean = false
-    var cursor: FramebufferCursor = FramebufferCursor.ARROW
+    var cursor: Int = FramebufferCursor.ARROW
 }
 
 /**

@@ -33,6 +33,7 @@ set(UAPMD_C_API_SOURCES
     src/uapmd-c-script.cpp
     src/uapmd-c-augene2.cpp
     src/uapmd-c-jsfx.cpp
+    src/uapmd-c-values.cpp
     src/jvm-signal-handlers.cpp
 )
 
@@ -113,6 +114,10 @@ if(TARGET uapmd-augene2)
 endif()
 if(_uapmd_c_api_builtin_addins)
     target_link_libraries(uapmd-c-api PRIVATE ${_uapmd_c_api_builtin_addins})
+endif()
+# uapmd-c-values.cpp checks the ARA values only where uapmd-ara is built.
+if(TARGET uapmd::ara)
+    target_compile_definitions(uapmd-c-api PRIVATE UAPMD_C_API_HAS_ARA=1)
 endif()
 
 # Private includes from the uapmd source tree (passed via UAPMD_SOURCE_DIR).

@@ -370,6 +370,42 @@ UAPMD_C_EXPORT double   uapmd_tt_properties_order(uapmd_timeline_track_t tt);
  * uapmd_commands_set_track_properties() instead. */
 UAPMD_C_EXPORT bool     uapmd_tt_set_properties(uapmd_timeline_track_t tt, bool has_color, uint32_t color, const char* path, double order);
 
+/* ═══════════════════════════════════════════════════════════════════════════
+ *  Data constants and enum values
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+/* uapmd::kStereoBalancePannerType and uapmd::kChannelMatrixPannerType. */
+#define UAPMD_STEREO_BALANCE_PANNER_TYPE  "uapmd:StereoBalance"
+#define UAPMD_CHANNEL_MATRIX_PANNER_TYPE  "uapmd:ChannelMatrixPanner"
+/* uapmd::kMasterMarkerReferenceId. */
+#define UAPMD_MASTER_MARKER_REFERENCE_ID  "master_track"
+
+/* uapmd::ProjectObjectKind. */
+typedef enum uapmd_project_object_kind {
+    UAPMD_PROJECT_OBJECT_TRACK            = 0,
+    UAPMD_PROJECT_OBJECT_CLIP             = 1,
+    UAPMD_PROJECT_OBJECT_NOTE             = 2,
+    UAPMD_PROJECT_OBJECT_AUTOMATION_POINT = 3
+} uapmd_project_object_kind_t;
+
+/* uapmd::UapmdClipMoveResult. */
+typedef enum uapmd_clip_move_result {
+    UAPMD_CLIP_MOVE_SUCCESS  = 0,
+    UAPMD_CLIP_MOVE_REJECTED = 1,
+    UAPMD_CLIP_MOVE_FAILED   = 2
+} uapmd_clip_move_result_t;
+
+/* uapmd::MidiAutomationEvent::Type: uint8_t in C++, so plain defines rather than a C enum. */
+typedef uint8_t uapmd_midi_automation_event_type_t;
+#define UAPMD_MIDI_AUTOMATION_PITCH_BEND          0
+#define UAPMD_MIDI_AUTOMATION_PER_NOTE_PITCH_BEND 1
+#define UAPMD_MIDI_AUTOMATION_CHANNEL_PRESSURE    2
+#define UAPMD_MIDI_AUTOMATION_POLY_PRESSURE       3
+#define UAPMD_MIDI_AUTOMATION_CONTROL_CHANGE      4
+#define UAPMD_MIDI_AUTOMATION_RPN                 5
+#define UAPMD_MIDI_AUTOMATION_NRPN                6
+#define UAPMD_MIDI_AUTOMATION_PER_NOTE_PARAMETER  7
+
 #ifdef __cplusplus
 }
 #endif

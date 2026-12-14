@@ -850,6 +850,24 @@ uint32_t uapmd_graph_render_lead_in_samples(uapmd_plugin_graph_t graph)         
 uint32_t uapmd_graph_main_output_latency_in_samples(uapmd_plugin_graph_t graph)              { return G(graph)->mainOutputLatencyInSamples(); }
 double   uapmd_graph_main_output_tail_length_in_seconds(uapmd_plugin_graph_t graph)          { return G(graph)->mainOutputTailLengthInSeconds(); }
 
+static thread_local std::vector<std::string> tl_output_node_ids;
+static thread_local std::vector<const char*> tl_output_node_id_ptrs;
+
+bool uapmd_graph_output_processing(uapmd_plugin_graph_t graph, uapmd_graph_output_processing_t* out) {
+    auto* extension = G(graph)->getExtension<uapmd_graph::GraphOutputProcessingExtension>();
+    if (!extension || !out)
+        return false;
+    auto processing = extension->outputProcessing();
+    tl_output_node_ids = std::move(processing.audio_node_ids);
+    tl_output_node_id_ptrs.clear();
+    for (const auto& id : tl_output_node_ids)
+        tl_output_node_id_ptrs.push_back(id.c_str());
+    out->audio_node_id_count = static_cast<uint32_t>(tl_output_node_id_ptrs.size());
+    out->audio_node_ids = tl_output_node_id_ptrs.empty() ? nullptr : tl_output_node_id_ptrs.data();
+    out->implicit_audio_passthrough = processing.implicit_audio_passthrough;
+    return true;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
  *  MidiIOFeature
  * ═══════════════════════════════════════════════════════════════════════════ */

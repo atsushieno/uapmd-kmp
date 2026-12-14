@@ -380,3 +380,38 @@ internal fun mapRecoveryAudioPath(
     } catch (e: Throwable) {
         null to (e.message ?: e.toString())
     }
+
+/** `uapmd::ProjectObjectKind` values. */
+object ProjectObjectKind {
+    const val TRACK: Int = 0
+    const val CLIP: Int = 1
+    const val NOTE: Int = 2
+    const val AUTOMATION_POINT: Int = 3
+}
+
+/** `uapmd::UapmdClipMoveResult` values. */
+object ClipMoveResult {
+    const val SUCCESS: Int = 0
+    const val REJECTED: Int = 1
+    const val FAILED: Int = 2
+}
+
+/** `uapmd::MidiAutomationEvent::Type` values (`uint8_t`). */
+object MidiAutomationEventType {
+    const val PITCH_BEND: UByte = 0u
+    const val PER_NOTE_PITCH_BEND: UByte = 1u
+    const val CHANNEL_PRESSURE: UByte = 2u
+    const val POLY_PRESSURE: UByte = 3u
+    const val CONTROL_CHANGE: UByte = 4u
+    const val RPN: UByte = 5u
+    const val NRPN: UByte = 6u
+    const val PER_NOTE_PARAMETER: UByte = 7u
+}
+
+/** `uapmd::SourceNodeType` values. */
+object SourceNodeType {
+    const val AUDIO_FILE_SOURCE: Int = 0
+    const val DEVICE_INPUT: Int = 1
+    const val MIDI_CLIP_SOURCE: Int = 2
+    const val GENERATOR: Int = 3
+}

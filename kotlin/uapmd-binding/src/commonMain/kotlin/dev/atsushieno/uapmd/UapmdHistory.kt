@@ -80,7 +80,12 @@ data class TimeReference(
     val referenceId: String = "",
     /** Seconds. */
     val offset: Double = 0.0
-)
+) {
+    companion object {
+        /** `uapmd::kMasterMarkerReferenceId`. */
+        const val MASTER_MARKER_REFERENCE_ID: String = "master_track"
+    }
+}
 
 data class ClipMarkerData(
     val markerId: String,

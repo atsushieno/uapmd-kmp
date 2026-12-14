@@ -304,6 +304,8 @@ external interface UapmdCApiModule : JsAny {
     fun uapmdGraphMainOutputLatencyInSamples(handle: Int): Int
     @JsName("_uapmd_graph_main_output_tail_length_in_seconds")
     fun uapmdGraphMainOutputTailLengthInSeconds(handle: Int): Double
+    @JsName("_uapmd_graph_output_processing")
+    fun uapmdGraphOutputProcessing(handle: Int, out: Int): Int
     @JsName("_uapmd_graph_render_lead_in_samples")
     fun uapmdGraphRenderLeadInSamples(handle: Int): Int
     @JsName("_uapmd_graph_notify_latency_changed")

@@ -185,6 +185,12 @@ interface SequencerEngine {
          * `max(device buffer, AUDIO_BLOCK_CAPACITY_IN_FRAMES)` frames.
          */
         const val AUDIO_BLOCK_CAPACITY_IN_FRAMES: Int = 8192
+
+        /**
+         * `SequencerEngine::kProcessAudioRetry`: the status `processAudio()` returns when an
+         * offline caller should retry the same block after a control-thread mutation.
+         */
+        const val PROCESS_AUDIO_RETRY: Int = Int.MIN_VALUE
     }
 }
 
@@ -223,7 +229,14 @@ interface MidiRecorder {
 }
 
 /** Node-specific parameters form a JSON object and are carried by project saves. */
-data class TrackOutputPanner(val nodeType: String, val parametersJson: String = "{}")
+data class TrackOutputPanner(val nodeType: String, val parametersJson: String = "{}") {
+    companion object {
+        /** `uapmd::kStereoBalancePannerType`. */
+        const val STEREO_BALANCE_PANNER_TYPE: String = "uapmd:StereoBalance"
+        /** `uapmd::kChannelMatrixPannerType`. */
+        const val CHANNEL_MATRIX_PANNER_TYPE: String = "uapmd:ChannelMatrixPanner"
+    }
+}
 
 interface SequencerTrack {
     val graph: PluginGraph
@@ -341,4 +354,54 @@ enum class FreezeRuntimeState(val nativeValue: Int) {
         fun fromNative(v: Int): FreezeRuntimeState =
             entries.firstOrNull { it.nativeValue == v } ?: Live
     }
+}
+
+/** `uapmd::SequencerTransportTransition` values. */
+object SequencerTransportTransition {
+    const val POSITION_CHANGED: Int = 0
+    const val STARTED: Int = 1
+    const val STOPPED: Int = 2
+    const val PAUSED: Int = 3
+    const val RESUMED: Int = 4
+}
+
+/** `uapmd::AudioProcessingStage` values. */
+object AudioProcessingStage {
+    const val PREPARATION: Int = 0
+    const val TRACK: Int = 1
+    const val TRACKS: Int = 2
+    const val MIX_AND_MASTER: Int = 3
+    const val POST_PROCESSING: Int = 4
+    const val CALLBACK: Int = 5
+}
+
+/** `uapmd::OfflineInfiniteTailPolicy` values. */
+object OfflineInfiniteTailPolicy {
+    const val USE_GUARD_AND_SILENCE_STOP: Int = 0
+    const val LATENCY_FALLBACK: Int = 1
+}
+
+/** `uapmd::OfflineTrackRenderStepState` values. */
+object OfflineTrackRenderStepState {
+    const val IN_PROGRESS: Int = 0
+    const val COMPLETE: Int = 1
+    const val ERROR: Int = 2
+}
+
+/** `uapmd::OutputAlignmentMonitoringPolicy` values. */
+object OutputAlignmentMonitoringPolicy {
+    const val LOW_LATENCY_LIVE_INPUT: Int = 0
+    const val FULLY_COMPENSATED: Int = 1
+}
+
+/** `uapmd::RealtimeInfiniteTailPolicy` values. */
+object RealtimeInfiniteTailPolicy {
+    const val LATENCY_FALLBACK: Int = 0
+    const val IMMEDIATE_STOP: Int = 1
+}
+
+/** `uapmd::AudioIODeviceChange` values. */
+object AudioDeviceChange {
+    const val ADDED: Int = 1
+    const val REMOVED: Int = 2
 }

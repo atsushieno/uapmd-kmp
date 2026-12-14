@@ -148,6 +148,7 @@ bool uapmd_engine_is_track_busy(uapmd_sequencer_engine_t engine, int32_t track_i
 }
 
 static_assert(uapmd::kAudioBlockCapacityInFrames == UAPMD_AUDIO_BLOCK_CAPACITY_IN_FRAMES);
+static_assert(uapmd::SequencerEngine::kProcessAudioRetry == UAPMD_PROCESS_AUDIO_RETRY);
 
 bool uapmd_engine_track_frozen_audio_summary(uapmd_sequencer_engine_t engine,
                                              int32_t track_index,

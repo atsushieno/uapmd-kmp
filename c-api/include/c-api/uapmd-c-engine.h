@@ -56,6 +56,10 @@ typedef struct uapmd_audio_device_info {
  * RealtimeSequencer creates its engine with max(device buffer, this) as audio_buffer_size. */
 #define UAPMD_AUDIO_BLOCK_CAPACITY_IN_FRAMES 8192
 
+/* uapmd::SequencerEngine::kProcessAudioRetry: the status processAudio() returns when an offline
+ * caller should retry the same block after a control-thread mutation. */
+#define UAPMD_PROCESS_AUDIO_RETRY INT32_MIN
+
 UAPMD_C_EXPORT uapmd_sequencer_engine_t uapmd_engine_create(int32_t sample_rate,
                                                               uint32_t audio_buffer_size,
                                                               uint32_t ump_buffer_size);
@@ -757,6 +761,54 @@ UAPMD_C_EXPORT void uapmd_set_event_loop(
  * on the main thread while that thread waits for work that completes through those tasks, as
  * uapmd-app's autosave flush does on its way to the background. */
 UAPMD_C_EXPORT void uapmd_event_loop_process_queued_tasks(void);
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ *  Engine constants and enum values
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+/* uapmd::SequencerTransportTransition. */
+typedef enum uapmd_sequencer_transport_transition {
+    UAPMD_SEQUENCER_TRANSPORT_TRANSITION_POSITION_CHANGED = 0,
+    UAPMD_SEQUENCER_TRANSPORT_TRANSITION_STARTED          = 1,
+    UAPMD_SEQUENCER_TRANSPORT_TRANSITION_STOPPED          = 2,
+    UAPMD_SEQUENCER_TRANSPORT_TRANSITION_PAUSED           = 3,
+    UAPMD_SEQUENCER_TRANSPORT_TRANSITION_RESUMED          = 4
+} uapmd_sequencer_transport_transition_t;
+
+/* uapmd::AudioProcessingStage. */
+typedef enum uapmd_audio_processing_stage {
+    UAPMD_AUDIO_PROCESSING_STAGE_PREPARATION     = 0,
+    UAPMD_AUDIO_PROCESSING_STAGE_TRACK           = 1,
+    UAPMD_AUDIO_PROCESSING_STAGE_TRACKS          = 2,
+    UAPMD_AUDIO_PROCESSING_STAGE_MIX_AND_MASTER  = 3,
+    UAPMD_AUDIO_PROCESSING_STAGE_POST_PROCESSING = 4,
+    UAPMD_AUDIO_PROCESSING_STAGE_CALLBACK        = 5
+} uapmd_audio_processing_stage_t;
+
+/* uapmd::OfflineInfiniteTailPolicy. */
+typedef enum uapmd_offline_infinite_tail_policy {
+    UAPMD_OFFLINE_INFINITE_TAIL_USE_GUARD_AND_SILENCE_STOP = 0,
+    UAPMD_OFFLINE_INFINITE_TAIL_LATENCY_FALLBACK           = 1
+} uapmd_offline_infinite_tail_policy_t;
+
+/* uapmd::OfflineTrackRenderStepState. */
+typedef enum uapmd_offline_track_render_step_state {
+    UAPMD_OFFLINE_TRACK_RENDER_STEP_IN_PROGRESS = 0,
+    UAPMD_OFFLINE_TRACK_RENDER_STEP_COMPLETE    = 1,
+    UAPMD_OFFLINE_TRACK_RENDER_STEP_ERROR       = 2
+} uapmd_offline_track_render_step_state_t;
+
+/* uapmd::OutputAlignmentMonitoringPolicy. */
+typedef enum uapmd_output_alignment_monitoring_policy {
+    UAPMD_OUTPUT_ALIGNMENT_LOW_LATENCY_LIVE_INPUT = 0,
+    UAPMD_OUTPUT_ALIGNMENT_FULLY_COMPENSATED      = 1
+} uapmd_output_alignment_monitoring_policy_t;
+
+/* uapmd::RealtimeInfiniteTailPolicy. */
+typedef enum uapmd_realtime_infinite_tail_policy {
+    UAPMD_REALTIME_INFINITE_TAIL_LATENCY_FALLBACK = 0,
+    UAPMD_REALTIME_INFINITE_TAIL_IMMEDIATE_STOP   = 1
+} uapmd_realtime_infinite_tail_policy_t;
 
 #ifdef __cplusplus
 }

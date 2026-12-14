@@ -420,6 +420,21 @@ class JsPluginGraph internal constructor(
     override val mainOutputTailLengthInSeconds: Double
         get() = jsMod._uapmd_graph_main_output_tail_length_in_seconds(handle) as Double
 
+    // uapmd_graph_output_processing_t on wasm32: count @0, ids @4, passthrough @8, sizeof 12.
+    override fun outputProcessing(): GraphOutputProcessing? = withWasmMem(12) { out ->
+        val r: dynamic = jsMod._uapmd_graph_output_processing(handle, out)
+        if (r == 0 || r == false) return@withWasmMem null
+        val count = jsMod.getValue(out, "i32") as Int
+        val ids = jsMod.getValue(out + 4, "i32") as Int
+        GraphOutputProcessing(
+            List(count) { i ->
+                val p = jsMod.getValue(ids + i * 4, "i32") as Int
+                if (p != 0) jsMod.UTF8ToString(p) as String else ""
+            },
+            (jsMod.getValue(out + 8, "i8") as Int) != 0
+        )
+    }
+
     override fun close() {
         deleteCallbackPtrs.forEach { removeJsCallback(it) }
         jsMod._uapmd_graph_destroy(handle)

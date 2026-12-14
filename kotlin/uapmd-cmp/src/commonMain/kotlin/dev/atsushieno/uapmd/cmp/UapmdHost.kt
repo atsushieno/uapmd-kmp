@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import dev.atsushieno.uapmd.GraphOutputProcessing
 import dev.atsushieno.uapmd.ClipType
 import dev.atsushieno.uapmd.AddinCommandInfo
 import dev.atsushieno.uapmd.AudioImportResult
@@ -1383,10 +1384,16 @@ class UapmdHost private constructor(val model: AppModel) {
             while (true) {
                 val status = model.renderToFileStatus
                 renderProgress = status.progress
+                // As uapmd-app's Exporter does, show the model's own message throughout:
+                // "Saving rendered audio..." while running, the timing once done.
+                if (status.running && status.message.isNotEmpty())
+                    renderStatus = status.message
                 if (!status.running) {
                     isRendering = false
                     renderStatus = when {
-                        status.success -> "Rendered ${fixedSeconds(status.renderedSeconds)}s to ${status.outputPath}"
+                        status.success -> status.message.ifEmpty {
+                            "Rendered ${fixedSeconds(status.renderedSeconds)}s to ${status.outputPath}"
+                        }
                         else -> status.message.ifEmpty { "Render failed." }
                     }
                     model.clearCompletedRenderStatus()
@@ -1979,6 +1986,9 @@ class UapmdHost private constructor(val model: AppModel) {
     }.getOrNull()
 
     fun trackExists(trackIndex: Int) = engineTrackAt(trackIndex) != null
+    /** The fixed audio chain after the track graph's editable routes; null when it has none. */
+    fun trackGraphOutputProcessing(trackIndex: Int): GraphOutputProcessing? =
+        engineTrackAt(trackIndex)?.graph?.outputProcessing()
     fun trackGain(trackIndex: Int) = engineTrackAt(trackIndex)?.gain ?: 1.0
     fun trackBypassed(trackIndex: Int) = engineTrackAt(trackIndex)?.bypassed ?: false
 

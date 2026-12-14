@@ -57,8 +57,8 @@ interface FramebufferUiHost {
      */
     fun requestMenu(items: List<FramebufferMenuItem>, x: Int, y: Int, complete: (Int) -> Unit)
 
-    /** Asks for a mouse cursor shape. */
-    fun setCursor(cursor: FramebufferCursor)
+    /** Asks for a mouse cursor shape, a [FramebufferCursor] value. */
+    fun setCursor(cursor: Int)
 
     /** The path of a file dropped on the plugin, or null. Index -1 means forget them. */
     fun droppedFile(index: Int): String?
@@ -152,14 +152,20 @@ data class FramebufferMenuItem(
     val children: List<FramebufferMenuItem> = emptyList()
 )
 
-/** Cursor shapes in terms every toolkit has. */
-enum class FramebufferCursor {
-    ARROW,
-    IBEAM,
-    CROSSHAIR,
-    HAND,
-    SIZE_HORIZONTAL,
-    SIZE_VERTICAL,
-    SIZE_NESW,
-    SIZE_NWSE
+/**
+ * `uapmd_plugin_hosting::FramebufferCursor` values: cursor shapes in terms every toolkit has.
+ * [FramebufferUiHost.setCursor] passes any value through, named here or not.
+ */
+object FramebufferCursor {
+    const val ARROW: Int = 0
+    const val IBEAM: Int = 1
+    const val CROSSHAIR: Int = 2
+    const val HAND: Int = 3
+    const val SIZE_HORIZONTAL: Int = 4
+    const val SIZE_VERTICAL: Int = 5
+    const val SIZE_NESW: Int = 6
+    const val SIZE_NWSE: Int = 7
+    const val SIZE_ALL: Int = 8
+    const val WAIT: Int = 9
+    const val NOT_ALLOWED: Int = 10
 }

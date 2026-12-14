@@ -1003,3 +1003,16 @@ interface DocumentProvider {
     /** Gives up a folder token, releasing any grant behind it. */
     fun releaseFolder(token: String)
 }
+
+/** `uapmd_app::AppModel::TrackLayoutChange::Type` values. */
+object TrackLayoutChangeType {
+    const val ADDED: Int = 0
+    const val REMOVED: Int = 1
+    const val CLEARED: Int = 2
+}
+
+/** `uapmd_app::AppModel::PluginScanRequest` values. */
+object PluginScanRequest {
+    const val IN_PROCESS: Int = 0
+    const val REMOTE_PROCESS: Int = 1
+}

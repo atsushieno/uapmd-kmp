@@ -140,6 +140,9 @@ typedef void (*uapmd_fbui_menu_cb_t)(uapmd_fbui_menu_request_t request,
                                      int32_t x, int32_t y,
                                      void* user_data);
 
+/* uapmd_plugin_hosting::kPluginFramebufferUIExtensionId. */
+#define UAPMD_PLUGIN_FRAMEBUFFER_UI_EXTENSION_ID "dev.atsushieno.uapmd.plugin-instance.framebuffer-ui.v1"
+
 /* Cursor shapes in terms every toolkit has. The format maps its own identifiers
  * onto these; the host maps these onto its toolkit's. */
 typedef enum uapmd_fbui_cursor {
@@ -150,7 +153,10 @@ typedef enum uapmd_fbui_cursor {
     UAPMD_FBUI_CURSOR_SIZE_HORIZONTAL,
     UAPMD_FBUI_CURSOR_SIZE_VERTICAL,
     UAPMD_FBUI_CURSOR_SIZE_NESW,
-    UAPMD_FBUI_CURSOR_SIZE_NWSE
+    UAPMD_FBUI_CURSOR_SIZE_NWSE,
+    UAPMD_FBUI_CURSOR_SIZE_ALL,
+    UAPMD_FBUI_CURSOR_WAIT,
+    UAPMD_FBUI_CURSOR_NOT_ALLOWED
 } uapmd_fbui_cursor_t;
 
 /* Asks for a mouse cursor shape. */
