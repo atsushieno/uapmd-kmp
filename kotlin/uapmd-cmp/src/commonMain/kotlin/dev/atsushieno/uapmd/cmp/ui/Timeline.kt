@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
@@ -34,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +67,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
@@ -71,6 +75,10 @@ import androidx.compose.ui.draw.drawBehind
 import dev.atsushieno.uapmd.TrackProperties
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.DpOffset
@@ -93,6 +101,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
+import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.log2
 import kotlin.math.max
@@ -430,6 +439,9 @@ fun Timeline(
     // What clip moves and resizes snap to: the piano roll's divisions and default.
     var snapIndex by remember { mutableStateOf(DefaultSnapIndex) }
     var snapMenu by remember { mutableStateOf(false) }
+    var followPlayhead by remember { mutableStateOf(false) }
+    var timelinePointerDown by remember { mutableStateOf(false) }
+    var followEndSeconds by remember(host.projectRevision) { mutableStateOf(0.0) }
     val tempo = host.timeline?.tempo ?: 120.0
     val beatsPerSecond = tempo / 60.0
     val vScroll = rememberScrollState()
@@ -437,13 +449,14 @@ fun Timeline(
     val density = LocalDensity.current.density
 
     // Show at least a minute, or the content plus a margin.
-    val contentSeconds = remember(host.trackClips, host.model.sampleRate) {
+    val projectContentSeconds = remember(host.trackClips, host.model.sampleRate) {
         val sr = host.model.sampleRate.takeIf { it > 0 } ?: 48000
         val last = host.trackClips.flatten().maxOfOrNull {
             (it.positionSamples + it.durationSamples).toDouble() / sr
         } ?: 0.0
         maxOf(60.0, last + 10.0)
     }
+    val contentSeconds = maxOf(projectContentSeconds, followEndSeconds)
 
     // Seconds per unit of the current view, for the per-unit zoom bounds. The beats
     // axis is converted at the project tempo, as its lanes are laid out in seconds.
@@ -518,9 +531,54 @@ fun Timeline(
         hScroll.scrollTo(target.roundToInt())
     }
 
+    LaunchedEffect(host, host.projectRevision, followPlayhead, pixelsPerSecond, contentSeconds) {
+        if (!followPlayhead) return@LaunchedEffect
+        val expectedContentPx = contentSeconds * pixelsPerSecond
+        snapshotFlow {
+            if (!host.isPlaying || timelinePointerDown || hScroll.isScrollInProgress ||
+                recentreSeconds != null || appliedInitialViewFor != host.projectRevision
+            ) return@snapshotFlow null
+
+            val viewport = hScroll.viewportSize
+            // Wait for the lane to be measured at the current zoom and extent.
+            if (viewport <= 0 || abs(hScroll.maxValue.toDouble() + viewport - expectedContentPx) > 2.0)
+                return@snapshotFlow null
+
+            val playhead = host.playheadSeconds * pixelsPerSecond
+            val start = hScroll.value.toDouble()
+            if (!playhead.isFinite() || playhead < 0.0 || (playhead >= start && playhead < start + viewport))
+                return@snapshotFlow null
+
+            val page = floor((playhead - start) / viewport)
+            (start + page * viewport).coerceAtLeast(0.0)
+        }.collect { pageStart ->
+            if (pageStart == null) return@collect
+            val pageEnd = pageStart + hScroll.viewportSize
+            if (pageEnd > expectedContentPx + 1.0) {
+                // Grow by pages when playback carries on into empty timeline space.
+                followEndSeconds = pageEnd / pixelsPerSecond
+            } else {
+                hScroll.scrollTo(pageStart.roundToInt().coerceAtMost(hScroll.maxValue))
+            }
+        }
+    }
+
     var editNotice by remember { mutableStateOf<EditNotice?>(null) }
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize().pointerInput(Unit) {
+        // Observe presses on the lanes, ruler and navigation controls without consuming them.
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            timelinePointerDown = true
+            try {
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                } while (event.changes.any { it.pressed })
+            } finally {
+                timelinePointerDown = false
+            }
+        }
+    }) {
     val isNarrow = maxWidth.value < NarrowWidthThreshold
     val legendWidth = LegendWidth
     val trackHeight = if (isNarrow) TrackHeightNarrow else TrackHeightWide
@@ -547,6 +605,7 @@ fun Timeline(
                     }
                 }
             }
+            FollowPlayheadButton(followPlayhead) { followPlayhead = !followPlayhead }
             Text("Zoom", style = MaterialTheme.typography.bodySmall)
             // Logarithmic, as uapmd-app's (ImGuiSliderFlags_Logarithmic): the range
             // spans four orders of magnitude, and a linear slider would crowd all the
@@ -559,11 +618,11 @@ fun Timeline(
             )
             Text(
                 if (timeUnit == TimeUnit.Seconds)
-                    "${fixed(contentSeconds, 1)}s · playhead ${fixed(host.playheadSeconds, 2)}s"
+                    "${fixed(projectContentSeconds, 1)}s · playhead ${fixed(host.playheadSeconds, 2)}s"
                 else
                     // bar:beat, both from 1 — the position a musician reads,
                     // rather than the raw quarter-note count.
-                    "${fixed(host.tempoMap.secondsToBeats(contentSeconds), 1)} beats · playhead " +
+                    "${fixed(host.tempoMap.secondsToBeats(projectContentSeconds), 1)} beats · playhead " +
                         TimelineAxis.positionLabel(timeUnit, host.playheadSeconds, host.tempoMap) +
                         " · " +
                         (if (host.tempoMap.hasTempoData) "tempo map" else "${fixed(tempo, 1)} BPM") +
@@ -692,6 +751,55 @@ fun Timeline(
         }
     }
 }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FollowPlayheadButton(following: Boolean, onClick: () -> Unit) {
+    val label = "Follow playhead"
+    val colors = if (following) metalButtonColors(
+        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = editorPalette.playhead
+    ) else metalButtonColors()
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = {
+            PlainTooltip {
+                Text(if (following) "Follow playhead is on" else "Follow playhead is off")
+            }
+        },
+        state = rememberTooltipState()
+    ) {
+        MetalButton(
+            onClick = onClick,
+            colors = colors,
+            contentPadding = CompactButtonPadding,
+            modifier = Modifier.size(CompactIconButtonSize).semantics {
+                contentDescription = label
+                toggleableState = if (following) ToggleableState.On else ToggleableState.Off
+            }
+        ) {
+            val tint = LocalContentColor.current
+            Canvas(Modifier.size(16.dp)) {
+                val scale = size.minDimension / 16f
+                fun at(x: Float, y: Float) = center + Offset(x, y) * scale
+                fun line(x0: Float, y0: Float, x1: Float, y1: Float) {
+                    drawLine(tint, at(x0, y0), at(x1, y1), 1.5f * scale)
+                }
+
+                drawPath(Path().apply {
+                    at(2f, -6f).let { moveTo(it.x, it.y) }
+                    at(7f, -6f).let { lineTo(it.x, it.y) }
+                    at(4.5f, -2.5f).let { lineTo(it.x, it.y) }
+                    close()
+                }, tint)
+                line(4.5f, -3f, 4.5f, 6f)
+                line(-7f, 1f, 1f, 1f)
+                line(-2f, -2f, 1f, 1f)
+                line(-2f, 4f, 1f, 1f)
+            }
+        }
+    }
 }
 
 /** The latest clip edit, numbered so a repeat of the same message restarts its timeout. */
