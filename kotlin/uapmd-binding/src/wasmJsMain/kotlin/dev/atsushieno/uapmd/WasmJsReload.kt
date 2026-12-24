@@ -31,9 +31,30 @@ internal class WasmJsNativeListener(
     }
 }
 
+// uapmd_project_document_event_detail_t (wasm32, emcc-verified, 48 bytes): char* key @0, i32 type @4,
+// bool @8, i64 @16, double @24, char* string @32, u32 string_list_count @36, char** string_list @40.
+private const val DOCUMENT_EVENT_DETAIL_SIZE = 48
+
+private fun wasmReadDocumentEventDetail(ptr: Int): Pair<String, Any> {
+    val mod = wasmMod
+    fun i32(o: Int) = mod.getValue(ptr + o, "i32").toInt()
+    val value: Any = when (val type = i32(4)) {
+        ProjectDocumentEventValueType.Bool -> mod.getValue(ptr + 8, "i8").toInt() != 0
+        ProjectDocumentEventValueType.Int64 -> (i32(16).toLong() and 0xFFFFFFFFL) or (i32(20).toLong() shl 32)
+        ProjectDocumentEventValueType.Double -> mod.getValue(ptr + 24, "double")
+        ProjectDocumentEventValueType.String -> wasmCString(i32(32)) ?: ""
+        ProjectDocumentEventValueType.StringList -> List(i32(36)) { index ->
+            wasmCString(mod.getValue(i32(40) + index * 4, "i32").toInt()) ?: ""
+        }
+        else -> error("Unknown document event value type $type")
+    }
+    return (wasmCString(i32(0)) ?: "") to value
+}
+
 // uapmd_project_document_event_t (wasm32, emcc-verified): i32 kind @0, char* type @4,
 // u64 revision @8, u64 previous_revision @16, bool full_resync @24, char* ids @28/@32/@36/@40,
-// bool has_track_index @44, i32 track_index @48, bool has_clip_numeric_id @52, i32 clip_numeric_id @56.
+// bool has_track_index @44, i32 track_index @48, bool has_clip_numeric_id @52, i32 clip_numeric_id @56,
+// u32 detail_count @60, uapmd_project_document_event_detail_t* details @64.
 private fun wasmReadDocumentEvent(ptr: Int): ProjectDocumentEvent {
     val mod = wasmMod
     fun i32(o: Int) = mod.getValue(ptr + o, "i32").toInt()
@@ -51,7 +72,8 @@ private fun wasmReadDocumentEvent(ptr: Int): ProjectDocumentEvent {
         clipId = wasmCString(i32(36)),
         audioSourceId = wasmCString(i32(40)),
         trackIndex = if (bool(44)) i32(48) else null,
-        clipNumericId = if (bool(52)) i32(56) else null
+        clipNumericId = if (bool(52)) i32(56) else null,
+        details = (0 until i32(60)).associate { wasmReadDocumentEventDetail(i32(64) + it * DOCUMENT_EVENT_DETAIL_SIZE) }
     )
 }
 

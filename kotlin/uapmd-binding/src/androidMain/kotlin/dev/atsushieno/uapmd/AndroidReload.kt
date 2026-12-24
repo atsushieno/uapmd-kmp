@@ -29,7 +29,8 @@ internal class AndroidDocumentEventCallback(private val listener: ProjectDocumen
     fun invoke(
         kind: Int, type: String?, revision: Long, previousRevision: Long, fullResyncRecommended: Boolean,
         projectId: String?, trackId: String?, clipId: String?, audioSourceId: String?,
-        hasTrackIndex: Boolean, trackIndex: Int, hasClipNumericId: Boolean, clipNumericId: Int
+        hasTrackIndex: Boolean, trackIndex: Int, hasClipNumericId: Boolean, clipNumericId: Int,
+        details: Array<Any?>?
     ) = dispatchProjectDocumentEvent(listener, kind) {
         ProjectDocumentEvent(
             kind = kind,
@@ -42,7 +43,10 @@ internal class AndroidDocumentEventCallback(private val listener: ProjectDocumen
             clipId = clipId,
             audioSourceId = audioSourceId,
             trackIndex = if (hasTrackIndex) trackIndex else null,
-            clipNumericId = if (hasClipNumericId) clipNumericId else null
+            clipNumericId = if (hasClipNumericId) clipNumericId else null,
+            details = details.orEmpty().toList().chunked(2).associate { (key, value) ->
+                key as String to if (value is Array<*>) value.map { it as String } else value!!
+            }
         )
     }
 }

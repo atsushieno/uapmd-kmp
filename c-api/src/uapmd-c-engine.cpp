@@ -831,6 +831,40 @@ void uapmd_tl_save_project(uapmd_timeline_facade_t tl, const char* file_path,
 }
 
 namespace {
+    template<int32_t type, typename T>
+    constexpr bool isDocumentEventValueType =
+        std::is_same_v<std::variant_alternative_t<type, uapmd::ProjectDocumentEventValue>, T>;
+    static_assert(std::variant_size_v<uapmd::ProjectDocumentEventValue> == 5);
+    static_assert(isDocumentEventValueType<UAPMD_DOCUMENT_EVENT_VALUE_BOOL, bool>);
+    static_assert(isDocumentEventValueType<UAPMD_DOCUMENT_EVENT_VALUE_INT64, int64_t>);
+    static_assert(isDocumentEventValueType<UAPMD_DOCUMENT_EVENT_VALUE_DOUBLE, double>);
+    static_assert(isDocumentEventValueType<UAPMD_DOCUMENT_EVENT_VALUE_STRING, std::string>);
+    static_assert(isDocumentEventValueType<UAPMD_DOCUMENT_EVENT_VALUE_STRING_LIST, std::vector<std::string>>);
+
+    // Borrows everything but the list pointers, which go to `listPointers`.
+    uapmd_project_document_event_detail_t toDocumentEventDetail(
+        const std::string& key, const uapmd::ProjectDocumentEventValue& value,
+        std::vector<const char*>& listPointers) {
+        uapmd_project_document_event_detail_t d{};
+        d.key = key.c_str();
+        d.type = static_cast<int32_t>(value.index());
+        if (const auto* boolValue = std::get_if<bool>(&value))
+            d.bool_value = *boolValue;
+        else if (const auto* intValue = std::get_if<int64_t>(&value))
+            d.int64_value = *intValue;
+        else if (const auto* doubleValue = std::get_if<double>(&value))
+            d.double_value = *doubleValue;
+        else if (const auto* stringValue = std::get_if<std::string>(&value))
+            d.string_value = stringValue->c_str();
+        else if (const auto* listValue = std::get_if<std::vector<std::string>>(&value)) {
+            for (const auto& item : *listValue)
+                listPointers.push_back(item.c_str());
+            d.string_list_count = static_cast<uint32_t>(listPointers.size());
+            d.string_list_value = listPointers.data();
+        }
+        return d;
+    }
+
     class CProjectDocumentEventListener final : public uapmd::ProjectDocumentEventListener {
         void* user_data_;
         uapmd_project_document_event_cb_t callback_;
@@ -860,6 +894,13 @@ namespace {
             e.track_index = event.trackIndex().value_or(-1);
             e.has_clip_numeric_id = event.clipNumericId().has_value();
             e.clip_numeric_id = event.clipNumericId().value_or(-1);
+            const auto keys = event.details().keys();
+            std::vector<std::vector<const char*>> listPointers(keys.size());
+            std::vector<uapmd_project_document_event_detail_t> details;
+            for (size_t i = 0; i < keys.size(); ++i)
+                details.push_back(toDocumentEventDetail(keys[i], *event.details().get(keys[i]), listPointers[i]));
+            e.detail_count = static_cast<uint32_t>(details.size());
+            e.details = details.data();
             callback_(&e, user_data_);
         }
 

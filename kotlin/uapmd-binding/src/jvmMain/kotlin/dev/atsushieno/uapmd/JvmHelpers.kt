@@ -53,8 +53,23 @@ internal fun dev.atsushieno.uapmd.jna.UapmdProjectDocumentEvent.toKotlin(): Proj
         clipId = clip_id,
         audioSourceId = audio_source_id,
         trackIndex = if (has_track_index != 0.toByte()) track_index else null,
-        clipNumericId = if (has_clip_numeric_id != 0.toByte()) clip_numeric_id else null
+        clipNumericId = if (has_clip_numeric_id != 0.toByte()) clip_numeric_id else null,
+        details = if (detail_count == 0) emptyMap() else
+            dev.atsushieno.uapmd.jna.UapmdProjectDocumentEventDetail(details).toArray(detail_count).associate {
+                val detail = it as dev.atsushieno.uapmd.jna.UapmdProjectDocumentEventDetail
+                (detail.key ?: "") to detail.toKotlinValue()
+            }
     )
+
+private fun dev.atsushieno.uapmd.jna.UapmdProjectDocumentEventDetail.toKotlinValue(): Any = when (type) {
+    ProjectDocumentEventValueType.Bool -> bool_value != 0.toByte()
+    ProjectDocumentEventValueType.Int64 -> int64_value
+    ProjectDocumentEventValueType.Double -> double_value
+    ProjectDocumentEventValueType.String -> string_value ?: ""
+    ProjectDocumentEventValueType.StringList ->
+        string_list_value?.getStringArray(0, string_list_count)?.toList().orEmpty()
+    else -> error("Unknown document event value type $type")
+}
 
 /** Keeps a native listener and its JNA callback alive until closed. */
 internal class JvmNativeListener(

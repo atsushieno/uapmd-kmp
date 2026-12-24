@@ -1090,9 +1090,24 @@ interface ProjectDocumentEventCb : Callback {
     fun invoke(event: UapmdProjectDocumentEvent?, userData: Pointer?)
 }
 
+@FieldOrder("key", "type", "bool_value", "int64_value", "double_value", "string_value",
+    "string_list_count", "string_list_value")
+open class UapmdProjectDocumentEventDetail @JvmOverloads constructor(p: Pointer? = null) : Structure(p) {
+    @JvmField var key: String? = null
+    @JvmField var type: Int = 0
+    @JvmField var bool_value: Byte = 0
+    @JvmField var int64_value: Long = 0L
+    @JvmField var double_value: Double = 0.0
+    @JvmField var string_value: String? = null
+    @JvmField var string_list_count: Int = 0
+    @JvmField var string_list_value: Pointer? = null
+    init { if (p != null) read() }
+}
+
 @FieldOrder("kind", "type", "revision", "previous_revision", "full_resync_recommended",
     "project_id", "track_id", "clip_id", "audio_source_id",
-    "has_track_index", "track_index", "has_clip_numeric_id", "clip_numeric_id")
+    "has_track_index", "track_index", "has_clip_numeric_id", "clip_numeric_id",
+    "detail_count", "details")
 open class UapmdProjectDocumentEvent @JvmOverloads constructor(p: Pointer? = null) : Structure(p) {
     @JvmField var kind: Int = 0
     @JvmField var type: String? = null
@@ -1107,6 +1122,8 @@ open class UapmdProjectDocumentEvent @JvmOverloads constructor(p: Pointer? = nul
     @JvmField var track_index: Int = 0
     @JvmField var has_clip_numeric_id: Byte = 0
     @JvmField var clip_numeric_id: Int = 0
+    @JvmField var detail_count: Int = 0
+    @JvmField var details: Pointer? = null
     init { if (p != null) read() }
 }
 

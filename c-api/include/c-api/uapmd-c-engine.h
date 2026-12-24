@@ -459,8 +459,29 @@ typedef enum uapmd_project_document_event_kind {
     UAPMD_DOCUMENT_EVENT_TRANSACTION_ENDED    = 101
 } uapmd_project_document_event_kind_t;
 
-/* uapmd::ProjectDocumentEvent without its details map. Strings are NULL when absent and valid
- * only during the callback. */
+/* The alternatives of uapmd::ProjectDocumentEventValue. */
+typedef enum uapmd_project_document_event_value_type {
+    UAPMD_DOCUMENT_EVENT_VALUE_BOOL        = 0,
+    UAPMD_DOCUMENT_EVENT_VALUE_INT64       = 1,
+    UAPMD_DOCUMENT_EVENT_VALUE_DOUBLE      = 2,
+    UAPMD_DOCUMENT_EVENT_VALUE_STRING      = 3,
+    UAPMD_DOCUMENT_EVENT_VALUE_STRING_LIST = 4
+} uapmd_project_document_event_value_type_t;
+
+/* One entry of uapmd::ProjectDocumentEventDetails. Only the value that `type` names is set. */
+typedef struct uapmd_project_document_event_detail {
+    const char* key;
+    int32_t type; /* uapmd_project_document_event_value_type_t */
+    bool bool_value;
+    int64_t int64_value;
+    double double_value;
+    const char* string_value;
+    uint32_t string_list_count;
+    const char* const* string_list_value;
+} uapmd_project_document_event_detail_t;
+
+/* uapmd::ProjectDocumentEvent. Strings are NULL when absent and, like `details`, valid only
+ * during the callback. `details` is in no particular order. */
 typedef struct uapmd_project_document_event {
     int32_t kind; /* uapmd_project_document_event_kind_t */
     const char* type;
@@ -475,6 +496,8 @@ typedef struct uapmd_project_document_event {
     int32_t track_index;
     bool has_clip_numeric_id;
     int32_t clip_numeric_id;
+    uint32_t detail_count;
+    const uapmd_project_document_event_detail_t* details;
 } uapmd_project_document_event_t;
 
 typedef struct uapmd_project_document_listener* uapmd_project_document_listener_t;

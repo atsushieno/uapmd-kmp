@@ -135,8 +135,44 @@ void project_loaded_trampoline(void* ud) {
         e->CallVoidMethod(ctx->obj, ctx->first);
 }
 
+/* Boxes a scalar with its class's static valueOf(). */
+template <typename T>
+jobject newBoxed(JNIEnv* e, const char* className, const char* signature, T value) {
+    jclass cls = e->FindClass(className);
+    jobject boxed = e->CallStaticObjectMethod(cls, e->GetStaticMethodID(cls, "valueOf", signature), value);
+    e->DeleteLocalRef(cls);
+    return boxed;
+}
+
+/* A Boolean, Long, Double, String or String[]. */
+jobject newDocumentEventValue(JNIEnv* e, const uapmd_project_document_event_detail_t& detail) {
+    switch (detail.type) {
+        case UAPMD_DOCUMENT_EVENT_VALUE_BOOL:
+            return newBoxed(e, "java/lang/Boolean", "(Z)Ljava/lang/Boolean;", static_cast<jboolean>(detail.bool_value));
+        case UAPMD_DOCUMENT_EVENT_VALUE_INT64:
+            return newBoxed(e, "java/lang/Long", "(J)Ljava/lang/Long;", static_cast<jlong>(detail.int64_value));
+        case UAPMD_DOCUMENT_EVENT_VALUE_DOUBLE:
+            return newBoxed(e, "java/lang/Double", "(D)Ljava/lang/Double;", static_cast<jdouble>(detail.double_value));
+        case UAPMD_DOCUMENT_EVENT_VALUE_STRING:
+            return newString(e, detail.string_value);
+        case UAPMD_DOCUMENT_EVENT_VALUE_STRING_LIST: {
+            jclass stringClass = e->FindClass("java/lang/String");
+            auto list = e->NewObjectArray(static_cast<jsize>(detail.string_list_count), stringClass, nullptr);
+            for (uint32_t i = 0; list && i < detail.string_list_count; ++i) {
+                jstring s = newString(e, detail.string_list_value[i]);
+                e->SetObjectArrayElement(list, static_cast<jsize>(i), s);
+                if (s) e->DeleteLocalRef(s);
+            }
+            e->DeleteLocalRef(stringClass);
+            return list;
+        }
+        default:
+            return nullptr;
+    }
+}
+
 constexpr const char* kDocumentEventSig =
-    "(ILjava/lang/String;JJZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZIZI)V";
+    "(ILjava/lang/String;JJZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZIZI[Ljava/lang/Object;)V";
 
 void document_event_trampoline(const uapmd_project_document_event_t* ev, void* ud) {
     auto* ctx = static_cast<Callbacks*>(ud);
@@ -147,13 +183,26 @@ void document_event_trampoline(const uapmd_project_document_event_t* ev, void* u
     jstring trackId = newString(e, ev->track_id);
     jstring clipId = newString(e, ev->clip_id);
     jstring audioSourceId = newString(e, ev->audio_source_id);
+    // Keys and values alternate.
+    jclass objectClass = e->FindClass("java/lang/Object");
+    jobjectArray details = e->NewObjectArray(static_cast<jsize>(ev->detail_count * 2), objectClass, nullptr);
+    for (uint32_t i = 0; details && i < ev->detail_count; ++i) {
+        jstring key = newString(e, ev->details[i].key);
+        jobject value = newDocumentEventValue(e, ev->details[i]);
+        e->SetObjectArrayElement(details, static_cast<jsize>(i * 2), key);
+        e->SetObjectArrayElement(details, static_cast<jsize>(i * 2 + 1), value);
+        if (key) e->DeleteLocalRef(key);
+        if (value) e->DeleteLocalRef(value);
+    }
     e->CallVoidMethod(ctx->obj, ctx->first,
         static_cast<jint>(ev->kind), type,
         static_cast<jlong>(ev->revision), static_cast<jlong>(ev->previous_revision),
         static_cast<jboolean>(ev->full_resync_recommended),
         projectId, trackId, clipId, audioSourceId,
         static_cast<jboolean>(ev->has_track_index), static_cast<jint>(ev->track_index),
-        static_cast<jboolean>(ev->has_clip_numeric_id), static_cast<jint>(ev->clip_numeric_id));
+        static_cast<jboolean>(ev->has_clip_numeric_id), static_cast<jint>(ev->clip_numeric_id), details);
+    if (details) e->DeleteLocalRef(details);
+    if (objectClass) e->DeleteLocalRef(objectClass);
     for (jstring s : {type, projectId, trackId, clipId, audioSourceId})
         if (s) e->DeleteLocalRef(s);
     if (e->ExceptionCheck()) {

@@ -36,9 +36,29 @@ internal class JsNativeListener(
     }
 }
 
+// uapmd_project_document_event_detail_t (wasm32, emcc-verified, 48 bytes): char* key @0, i32 type @4,
+// bool @8, i64 @16, double @24, char* string @32, u32 string_list_count @36, char** string_list @40.
+private const val DOCUMENT_EVENT_DETAIL_SIZE = 48
+
+private fun jsReadDocumentEventDetail(ptr: Int): Pair<String, Any> {
+    fun i32(o: Int) = jsMod.getValue(ptr + o, "i32") as Int
+    val value: Any = when (val type = i32(4)) {
+        ProjectDocumentEventValueType.Bool -> (jsMod.getValue(ptr + 8, "i8") as Int) != 0
+        ProjectDocumentEventValueType.Int64 -> (i32(16).toLong() and 0xFFFFFFFFL) or (i32(20).toLong() shl 32)
+        ProjectDocumentEventValueType.Double -> jsMod.getValue(ptr + 24, "double") as Double
+        ProjectDocumentEventValueType.String -> jsCString(i32(32)) ?: ""
+        ProjectDocumentEventValueType.StringList -> List(i32(36)) { index ->
+            jsCString(jsMod.getValue(i32(40) + index * 4, "i32") as Int) ?: ""
+        }
+        else -> error("Unknown document event value type $type")
+    }
+    return (jsCString(i32(0)) ?: "") to value
+}
+
 // uapmd_project_document_event_t (wasm32, emcc-verified): i32 kind @0, char* type @4,
 // u64 revision @8, u64 previous_revision @16, bool full_resync @24, char* ids @28/@32/@36/@40,
-// bool has_track_index @44, i32 track_index @48, bool has_clip_numeric_id @52, i32 clip_numeric_id @56.
+// bool has_track_index @44, i32 track_index @48, bool has_clip_numeric_id @52, i32 clip_numeric_id @56,
+// u32 detail_count @60, uapmd_project_document_event_detail_t* details @64.
 private fun jsReadDocumentEvent(ptr: Int): ProjectDocumentEvent {
     fun i32(o: Int) = jsMod.getValue(ptr + o, "i32") as Int
     fun u64(o: Int): ULong = (i32(o).toLong() and 0xFFFFFFFFL).toULong() or (i32(o + 4).toLong().toULong() shl 32)
@@ -55,7 +75,8 @@ private fun jsReadDocumentEvent(ptr: Int): ProjectDocumentEvent {
         clipId = jsCString(i32(36)),
         audioSourceId = jsCString(i32(40)),
         trackIndex = if (bool(44)) i32(48) else null,
-        clipNumericId = if (bool(52)) i32(56) else null
+        clipNumericId = if (bool(52)) i32(56) else null,
+        details = (0 until i32(60)).associate { jsReadDocumentEventDetail(i32(64) + it * DOCUMENT_EVENT_DETAIL_SIZE) }
     )
 }
 

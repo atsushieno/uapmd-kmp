@@ -301,7 +301,19 @@ object ProjectDocumentEventKind {
     internal const val TRANSACTION_ENDED = 101
 }
 
-/** `uapmd::ProjectDocumentEvent`, without its details map. */
+/** `uapmd_project_document_event_value_type_t`, how the C API tags a detail's value. */
+internal object ProjectDocumentEventValueType {
+    const val Bool: Int = 0
+    const val Int64: Int = 1
+    const val Double: Int = 2
+    const val String: Int = 3
+    const val StringList: Int = 4
+}
+
+/**
+ * `uapmd::ProjectDocumentEvent`. A value in [details] is a `ProjectDocumentEventValue`:
+ * a [Boolean], [Long], [Double], [String] or `List<String>`.
+ */
 data class ProjectDocumentEvent(
     val kind: Int,
     val type: String,
@@ -313,7 +325,8 @@ data class ProjectDocumentEvent(
     val clipId: String?,
     val audioSourceId: String?,
     val trackIndex: Int?,
-    val clipNumericId: Int?
+    val clipNumericId: Int?,
+    val details: Map<String, Any> = emptyMap()
 )
 
 /** `uapmd::ProjectDocumentEventListener`. Every method defaults to doing nothing. */

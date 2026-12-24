@@ -44,11 +44,20 @@ private fun checkRecoverySnapshot(model: AppModel, check: (String, Boolean) -> U
         check("no project IO at rest", !timeline.hasActiveProjectIO)
         println("plugin state revision ${model.pluginStateRevision}")
 
+        val wavPath = File(work, "source.wav").path
         val events = Collections.synchronizedList(mutableListOf<Int>())
         var transactions = 0
+        var addedFile: String? = null
+        var sourceNodeId: Any? = null
         val listener = timeline.addProjectDocumentEventListener(object : ProjectDocumentEventListener {
             override fun transactionBegan() { transactions++ }
-            override fun clipAdded(event: ProjectDocumentEvent) { events += event.kind }
+            override fun clipAdded(event: ProjectDocumentEvent) {
+                events += event.kind
+                if (event.details["source.file"] == wavPath) {
+                    addedFile = wavPath
+                    sourceNodeId = event.details["source-node-id"]
+                }
+            }
             override fun trackAdded(event: ProjectDocumentEvent) { events += event.kind }
             override fun projectLoaded(event: ProjectDocumentEvent) { events += event.kind }
             override fun projectSaved(event: ProjectDocumentEvent) { events += event.kind }
@@ -57,7 +66,7 @@ private fun checkRecoverySnapshot(model: AppModel, check: (String, Boolean) -> U
         val loadedListener = model.addProjectLoadedListener { projectLoadedCalls++ }
 
         // An audio source to map: a short render of the (silent) project.
-        val wav = File(work, "source.wav")
+        val wav = File(wavPath)
         val rendered = engine.renderOffline(
             OfflineRenderSettings(outputPath = wav.path, startSeconds = 0.0, endSeconds = 0.5, sampleRate = model.sampleRate)
         )
@@ -74,6 +83,8 @@ private fun checkRecoverySnapshot(model: AppModel, check: (String, Boolean) -> U
         check("the document revision advances with edits (${revisionBefore} -> ${timeline.projectDocumentRevision})",
             timeline.projectDocumentRevision > revisionBefore)
         check("the listener saw the clip being added (${events})", ProjectDocumentEventKind.ClipAdded in events)
+        check("the event's details name the added file ($addedFile)", addedFile == wav.path)
+        check("a number in the details arrives as one ($sourceNodeId)", sourceNodeId is Long)
         check("events arrive in transactions ($transactions)", transactions > 0)
 
         // A recovery snapshot, as the autosave writes it.

@@ -26,6 +26,8 @@ import dev.atsushieno.uapmd.DocumentHandle
 import dev.atsushieno.uapmd.DocumentProvider
 import dev.atsushieno.uapmd.PanelRegistry
 import dev.atsushieno.uapmd.ProjectAddressBook
+import dev.atsushieno.uapmd.ProjectDocumentEvent
+import dev.atsushieno.uapmd.ProjectDocumentEventListener
 import dev.atsushieno.uapmd.midiApiSupportsDynamicUmpEndpoints
 import dev.atsushieno.uapmd.registerVirtualMidiDevicesAddin
 import dev.atsushieno.uapmd.ClipCommandRegistry
@@ -1092,10 +1094,31 @@ class UapmdHost private constructor(val model: AppModel) {
         }
     }
 
+    /** What the last save had to do without, for example a plug-in that did not respond. */
+    var saveWarning by mutableStateOf<String?>(null)
+        private set
+
+    fun dismissSaveWarning() { saveWarning = null }
+
+    // Reported by a save before its document is written, shown afterwards.
+    @Volatile
+    private var pendingSaveWarning: String? = null
+    private var saveListener: AutoCloseable? = null
+
+    private fun watchSaves() {
+        saveListener = model.sequencer.engine.timeline.addProjectDocumentEventListener(
+            object : ProjectDocumentEventListener {
+                override fun projectSaved(event: ProjectDocumentEvent) {
+                    pendingSaveWarning = event.details["warning"] as? String
+                }
+            })
+    }
+
     fun saveProject(path: String) = offUiThread {
         model.saveProject(path) { result ->
             onUiThread {
                 lastProjectResult = result
+                if (result.success) saveWarning = pendingSaveWarning
                 refresh()
             }
         }
@@ -1111,6 +1134,7 @@ class UapmdHost private constructor(val model: AppModel) {
             onUiThread {
                 val result = AppProjectResult(io.success, io.error)
                 lastProjectResult = result
+                if (result.success) saveWarning = pendingSaveWarning
                 refresh()
                 onDone(result)
             }
@@ -2324,6 +2348,8 @@ class UapmdHost private constructor(val model: AppModel) {
         panelRegistry?.clearRetainedPanels()
         augene2?.close()
         augene2 = null
+        saveListener?.close()
+        saveListener = null
         addins?.close()
         cleanupUapmdAppModel()
     }
@@ -2347,6 +2373,7 @@ class UapmdHost private constructor(val model: AppModel) {
             instantiateAppModel()
             val host = UapmdHost(getAppModel())
             host.initAddins()
+            host.watchSaves()
             host.model.notifyUiReady()
             notifyPersistentStorageReadyForPlatform(host.model)
             // Before the engine starts, as uapmd-app's main_common.cpp. Nothing is restored

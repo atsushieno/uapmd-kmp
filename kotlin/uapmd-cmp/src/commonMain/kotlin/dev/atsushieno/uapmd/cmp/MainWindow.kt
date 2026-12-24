@@ -324,6 +324,16 @@ fun MainWindow() {
         )
     }
 
+    // uapmd-app's "Project Saved with Warnings" dialog.
+    host.saveWarning?.let { warning ->
+        AlertDialog(
+            onDismissRequest = { host.dismissSaveWarning() },
+            title = { Text("Project Saved with Warnings") },
+            text = { Text(warning) },
+            confirmButton = { TextButton(onClick = { host.dismissSaveWarning() }) { Text("OK") } }
+        )
+    }
+
     // uapmd-app's "Reload plugins" modal: up while the reload runs, then only if it
     // reported something, until dismissed.
     if (host.isPluginReloadInProgress || host.reloadPluginsMessage.isNotEmpty()) {

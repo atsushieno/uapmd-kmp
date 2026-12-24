@@ -62,6 +62,16 @@ internal val nativeProjectLoadedTrampoline =
         userData?.asStableRef<() -> Unit>()?.get()?.invoke()
     }
 
+private fun uapmd_project_document_event_detail_t.toKotlinValue(): Any = when (type) {
+    ProjectDocumentEventValueType.Bool -> bool_value
+    ProjectDocumentEventValueType.Int64 -> int64_value
+    ProjectDocumentEventValueType.Double -> double_value
+    ProjectDocumentEventValueType.String -> string_value?.toKString() ?: ""
+    ProjectDocumentEventValueType.StringList ->
+        List(string_list_count.toInt()) { string_list_value!![it]?.toKString() ?: "" }
+    else -> error("Unknown document event value type $type")
+}
+
 internal val nativeDocumentEventTrampoline =
     staticCFunction<CPointer<uapmd_project_document_event_t>?, COpaquePointer?, Unit> { event, userData ->
         val listener = userData?.asStableRef<ProjectDocumentEventListener>()?.get() ?: return@staticCFunction
@@ -78,7 +88,11 @@ internal val nativeDocumentEventTrampoline =
                 clipId = e.clip_id?.toKString(),
                 audioSourceId = e.audio_source_id?.toKString(),
                 trackIndex = if (e.has_track_index) e.track_index else null,
-                clipNumericId = if (e.has_clip_numeric_id) e.clip_numeric_id else null
+                clipNumericId = if (e.has_clip_numeric_id) e.clip_numeric_id else null,
+                details = (0 until e.detail_count.toInt()).associate {
+                    val detail = e.details!![it]
+                    (detail.key?.toKString() ?: "") to detail.toKotlinValue()
+                }
             )
         }
     }
