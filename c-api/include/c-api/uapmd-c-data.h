@@ -320,6 +320,7 @@ UAPMD_C_EXPORT uapmd_project_track_data_t uapmd_project_data_master_track(uapmd_
 UAPMD_C_EXPORT bool uapmd_project_data_remove_track(uapmd_project_data_t data, uint32_t index);
 
 UAPMD_C_EXPORT bool uapmd_project_data_write(uapmd_project_data_t data, const char* file_path);
+/* Returns NULL when the file cannot be opened or is damaged. */
 UAPMD_C_EXPORT uapmd_project_data_t uapmd_project_data_read(const char* file_path);
 
 /* ═══════════════════════════════════════════════════════════════════════════

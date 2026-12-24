@@ -22,6 +22,7 @@ Remove an item once it is bound. Bound work lives in code and git, not here.
 | `TimelineFacade::replaceMidiClipData` (both overloads) | `uapmd-engine/…/TimelineFacade.hpp` |
 | `ProjectDocument::midiContent()`, `MidiClipDocument` | `uapmd-data/…/ProjectDocument.hpp`, `uapmd-app-model/…/PianoRollTypes.hpp` |
 | `PianoRollSession::isAutomationInSelectedRegion()`, automation `reference_id`s | `uapmd-app-model/…/PianoRollTypes.hpp` |
+| `AudioGraphProvider`, `AudioGraphProviderRegistry` (including `loadWithAnyProvider()` and `LoadedProjectGraph`), `createSerializedProjectGraph()`, `loadSerializedProjectGraph()`, `TimelineFacade::audioGraphProviderRegistry()` | `uapmd-data/…/AudioGraphProvider.hpp`, `uapmd-engine/…/TimelineFacade.hpp` |
 | `ProjectDocumentView::masterTrackSnapshot`, `getObject`, `clipContentTickToProjectSeconds` | `uapmd-data/…/ProjectDocumentView.hpp` |
 | `ProjectDocumentEventDispatcher::setDeliveryHooks` | `uapmd-data/…/ProjectDocumentEvents.hpp` |
 | `AudioThreadIdleWork`, `AudioThreadIdleRunner` | `uapmd-plugin-hosting/…/AudioThreadIdleWork.hpp` |

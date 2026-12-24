@@ -3,6 +3,8 @@
 #include "c-api/uapmd-c-data.h"
 #include <uapmd-data/uapmd-data.hpp>
 #include <cstring>
+#include <exception>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -529,7 +531,12 @@ bool uapmd_project_data_write(uapmd_project_data_t data, const char* file_path) 
 }
 
 uapmd_project_data_t uapmd_project_data_read(const char* file_path) {
-    auto data = uapmd::UapmdProjectDataReader::read(file_path);
+    std::unique_ptr<uapmd::UapmdProjectData> data;
+    try {
+        data = uapmd::UapmdProjectDataReader::read(file_path);
+    } catch (const std::exception&) {
+        return nullptr;
+    }
     if (!data)
         return nullptr;
     auto raw = data.get();
