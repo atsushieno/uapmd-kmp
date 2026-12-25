@@ -17,6 +17,8 @@
             android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
                 android:exported="true"
+                android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|density|colorMode"
+                android:resizeableActivity="true"
                 android:name="dev.atsushieno.uapmd.cmp.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
